@@ -42,15 +42,17 @@ type EnergyProps = {
   scales: OrbitScales
 }
 
-// The energies at this moment, in joules.
-export function EnergyReadout({ frame, shares, scales }: Omit<EnergyProps, 'run'>) {
+// The energies at this moment, in joules, in the same order under both charts. The keys follow the marks of each
+// chart: lines in the E-t chart, and bars for the kinetic energies in the E-r chart.
+export function EnergyReadout({ frame, shares, scales, chart }: Omit<EnergyProps, 'run'> & { chart: 'time' | 'potential' }) {
   const value = (normalized: number) => <MathText tex={scientificTex(normalized * scales.energy, 'J')} />
+  const kinetic = chart === 'time' ? 'line' : 'block'
   return (
     <Legend>
       <LegendItem color={COLOR_TOTAL} kind="line">力學能 <MathText tex="E" /> <b>{value(frame.kinetic + frame.potential)}</b></LegendItem>
-      <LegendItem color={COLOR_POTENTIAL}>重力位能 <MathText tex="U" /> <b>{value(frame.potential)}</b></LegendItem>
-      <LegendItem color={COLOR_ONE}>動能 <MathText tex="K_1" /> <b>{value(shares.one * frame.kinetic)}</b></LegendItem>
-      <LegendItem color={COLOR_TWO}>動能 <MathText tex="K_2" /> <b>{value(shares.two * frame.kinetic)}</b></LegendItem>
+      <LegendItem color={COLOR_POTENTIAL} kind="line">重力位能 <MathText tex="U" /> <b>{value(frame.potential)}</b></LegendItem>
+      <LegendItem color={COLOR_ONE} kind={kinetic}>動能 <MathText tex="K_1" /> <b>{value(shares.one * frame.kinetic)}</b></LegendItem>
+      <LegendItem color={COLOR_TWO} kind={kinetic}>動能 <MathText tex="K_2" /> <b>{value(shares.two * frame.kinetic)}</b></LegendItem>
     </Legend>
   )
 }

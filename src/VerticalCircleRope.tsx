@@ -39,10 +39,11 @@ type StageProps = {
   settings: RopeInput
   options: StageOptions
   editable: boolean
+  chip: string
   onChange: (change: Partial<RopeInput>) => void
 }
 
-function RopeStage({ run, frame, time, settings, options, editable, onChange }: StageProps) {
+function RopeStage({ run, frame, time, settings, options, editable, chip, onChange }: StageProps) {
   const { link, radius, mass } = settings
   const { stageRef, width, height, scale, following, roomBelow, toX, toY, toWorld } = useStageCamera(VIEW, frame, options, STAGE_MAX_HEIGHT)
   const radiusPixels = radius * scale
@@ -82,8 +83,9 @@ function RopeStage({ run, frame, time, settings, options, editable, onChange }: 
           <span className="circle-readout-group">
             <span>速率 <MathText tex="v" /> = <b>{formatValue(frame.speed)}</b> m/s</span>
             <span>高度 <MathText tex="h" /> = <b>{formatValue(frame.y, 2)}</b> m</span>
+            <span>{link === 'rope' ? '張力' : '桿的作用力'} <MathText tex={link === 'rope' ? 'T' : 'F'} /> = <b>{formatValue(frame.force)}</b> N</span>
           </span>
-          <span>{link === 'rope' ? '張力' : '桿的作用力'} <MathText tex={link === 'rope' ? 'T' : 'F'} /> = <b>{formatValue(frame.force)}</b> N</span>
+          <span className="lab-chip lab-stage-chip">{chip}</span>
         </div>
         <svg width="100%" height={height} role="img" aria-label={`小球繫在${link === 'rope' ? '繩子' : '輕桿'}的一端，在鉛直面上運動`}>
           <line x1={0} x2={width} y1={groundY} y2={groundY} stroke="var(--lab-axis)" strokeDasharray="4 4" />
@@ -225,8 +227,8 @@ function VerticalCircleRope({ active, onHelp, advanced, onAdvancedChange }: { ac
         <p className="lab-note">以地面為坐標系、在起點暫停時，可以拖曳速度箭頭的圓點改變 <MathText tex="v_0" />，或沿著圓周拖曳小球改變出發位置。把 <MathText tex="v_0" /> 慢慢調小，看繩子從哪裡開始鬆弛；再換成輕桿比較。開啟「進階設定」可以調整斷裂強度和阻力：斷裂強度的滑桿拉到最右邊是「不會斷」；動畫在中途暫停時調整斷裂強度，小球會從目前的位置繼續運動，可以看繩子或輕桿在哪裡斷、小球往哪個方向飛出。</p>
       </aside>
       <section className="lab-plots">
-        <StageCard title="小球運動" help="ropeStage" onHelp={onHelp} chip={chipLabel(run, scene)} options={options} onOptionsChange={changeOptions}>
-          <RopeStage run={run} frame={frame} time={time} settings={settings} options={options} editable={editable} onChange={update} />
+        <StageCard title="小球運動" help="ropeStage" onHelp={onHelp} options={options} onOptionsChange={changeOptions}>
+          <RopeStage run={run} frame={frame} time={time} settings={settings} options={options} editable={editable} chip={chipLabel(run, scene)} onChange={update} />
           <TimelineBar position={time} time={time} length={run.duration} looping={run.periodic} playing={playback.playing} onToggle={playback.toggle} onRewind={playback.rewind} onSeek={seek} />
           <StageToolbar options={options} onOptionsChange={changeOptions} rate={rate} onRateChange={setRate} onHelp={onHelp} />
           <RunNote run={run} scene={scene} />

@@ -39,3 +39,12 @@
   .momentum-table { font-size: .8rem; }
   .momentum-table th, .momentum-table td { padding: 5px 4px; }
 }
+
+/* The outcome of the collision sits between the two velocity readouts, with "slow motion" beside it while it lasts. */
+.momentum-stage-status { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+
+/* The force charts sit in a frame like the animations, so the comparison shown after the run has a place of its own
+   instead of sitting beside the help button. The row keeps its height before the run ends, so the chart never jumps. */
+.momentum-area-stage { padding: 8px 6px 2px; }
+.momentum-area-status { display: flex; justify-content: flex-end; min-height: 26px; }
+.momentum-area-stage .lab-chart-box { margin-top: 2px; }

@@ -90,7 +90,10 @@ function CollisionStage({ run, frame, time, settings, editable, slowMotion, onVe
     <div className="lab-stage" ref={stageRef}>
       <div className="lab-stage-top">
         <VelocityReadout color={COLOR_A} name="A 車" value={frame.velocityA} />
-        {slowMotion && <span className="lab-chip">慢動作</span>}
+        <span className="momentum-stage-status">
+          <span className="lab-chip lab-stage-chip">{run.collides ? collisionKind(settings.restitution) : '沒有碰撞'}</span>
+          {slowMotion && <span className="lab-chip">慢動作</span>}
+        </span>
         <VelocityReadout color={COLOR_B} name="B 車" value={frame.velocityB} />
       </div>
       <svg width="100%" height={STAGE_HEIGHT} role="img" aria-label="兩台滑車在軌道上碰撞">
@@ -279,7 +282,7 @@ function MomentumCollision({ active, onHelp }: { active: boolean; onHelp: OpenHe
       </aside>
       <section className="lab-plots">
         <div className="lab-chart lab-stage-card">
-          <ChartHeading title="碰撞軌道" help="track" onHelp={onHelp}><span className="lab-chip">{run.collides ? collisionKind(settings.restitution) : '沒有碰撞'}</span></ChartHeading>
+          <ChartHeading title="碰撞軌道" help="track" onHelp={onHelp} />
           <CollisionStage run={run} frame={frame} time={time} settings={settings} editable={editable} slowMotion={slowMotion} onVelocityChange={update} />
           <TimelineBar position={timeline.position} length={length} playing={timeline.playing} time={time} onToggle={timeline.toggle} onRewind={timeline.rewind} onSeek={seek} />
         </div>

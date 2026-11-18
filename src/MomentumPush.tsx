@@ -93,9 +93,10 @@ type ForceAreaChartProps = {
   force: number
   rows: AreaRow[]
   playhead?: number
+  status?: ReactNode
 }
 
-function ForceAreaChart({ ariaLabel, xMax, xLabel, force, rows, playhead }: ForceAreaChartProps) {
+function ForceAreaChart({ ariaLabel, xMax, xLabel, force, rows, playhead, status }: ForceAreaChartProps) {
   const [containerRef, width] = useElementWidth<HTMLDivElement>(340)
   const right = width - AREA_RIGHT
   const xFor = linearScale(0, xMax, AREA_LEFT, right)
@@ -105,32 +106,35 @@ function ForceAreaChart({ ariaLabel, xMax, xLabel, force, rows, playhead }: Forc
   const barHeight = (force / AREA_FORCE_AXIS) * AREA_ROW_HEIGHT
 
   return (
-    <div ref={containerRef} className="lab-chart-box">
-      <svg width="100%" height={height} role="img" aria-label={ariaLabel}>
-        {ticks.map((tick) => (
-          <g key={tick}>
-            <line x1={xFor(tick)} x2={xFor(tick)} y1={AREA_TOP} y2={rowsBottom} stroke="var(--lab-grid)" />
-            <text x={xFor(tick)} y={rowsBottom + 15} textAnchor="middle" fontSize="11" fill="var(--lab-muted)">{formatTick(tick)}</text>
-          </g>
-        ))}
-        {rows.map((row, index) => {
-          const baseline = AREA_TOP + (index + 1) * AREA_ROW_HEIGHT + index * AREA_ROW_GAP
-          const barWidth = Math.max(0, xFor(row.extent) - AREA_LEFT)
-          const fits = barWidth >= AREA_LABEL_WIDTH
-          return (
-            <g key={row.key}>
-              <line x1={AREA_LEFT} x2={right} y1={baseline} y2={baseline} stroke="var(--lab-axis)" />
-              <text x={AREA_LEFT - 8} y={baseline - AREA_ROW_HEIGHT / 2 + 4} textAnchor="end" fontSize="12" fill="var(--lab-text)">{row.name}</text>
-              <rect x={AREA_LEFT} y={baseline - barHeight} width={barWidth} height={barHeight} fill={row.color} fillOpacity={0.24} />
-              {barWidth > 0 && <line x1={AREA_LEFT} x2={AREA_LEFT + barWidth} y1={baseline - barHeight} y2={baseline - barHeight} stroke={row.color} strokeWidth={2} />}
-              {barWidth > 0 && <line x1={AREA_LEFT + barWidth} x2={AREA_LEFT + barWidth} y1={baseline - barHeight} y2={baseline} stroke={row.color} strokeWidth={2} />}
-              <text x={fits ? AREA_LEFT + 8 : AREA_LEFT + barWidth + 8} y={baseline - barHeight / 2 + 4} fontSize="12" fill="var(--lab-text)">{row.areaText}</text>
+    <div className="lab-stage momentum-area-stage">
+      <div className="momentum-area-status">{status && <span className="lab-chip lab-stage-chip">{status}</span>}</div>
+      <div ref={containerRef} className="lab-chart-box">
+        <svg width="100%" height={height} role="img" aria-label={ariaLabel}>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={xFor(tick)} x2={xFor(tick)} y1={AREA_TOP} y2={rowsBottom} stroke="var(--lab-grid)" />
+              <text x={xFor(tick)} y={rowsBottom + 15} textAnchor="middle" fontSize="11" fill="var(--lab-muted)">{formatTick(tick)}</text>
             </g>
-          )
-        })}
-        {playhead !== undefined && <line x1={xFor(playhead)} x2={xFor(playhead)} y1={AREA_TOP} y2={rowsBottom} stroke="var(--lab-text)" strokeWidth={1.5} />}
-        <text x={(AREA_LEFT + right) / 2} y={height - 6} textAnchor="middle" fontSize="11.5" fill="var(--lab-muted)">{xLabel}</text>
-      </svg>
+          ))}
+          {rows.map((row, index) => {
+            const baseline = AREA_TOP + (index + 1) * AREA_ROW_HEIGHT + index * AREA_ROW_GAP
+            const barWidth = Math.max(0, xFor(row.extent) - AREA_LEFT)
+            const fits = barWidth >= AREA_LABEL_WIDTH
+            return (
+              <g key={row.key}>
+                <line x1={AREA_LEFT} x2={right} y1={baseline} y2={baseline} stroke="var(--lab-axis)" />
+                <text x={AREA_LEFT - 8} y={baseline - AREA_ROW_HEIGHT / 2 + 4} textAnchor="end" fontSize="12" fill="var(--lab-text)">{row.name}</text>
+                <rect x={AREA_LEFT} y={baseline - barHeight} width={barWidth} height={barHeight} fill={row.color} fillOpacity={0.24} />
+                {barWidth > 0 && <line x1={AREA_LEFT} x2={AREA_LEFT + barWidth} y1={baseline - barHeight} y2={baseline - barHeight} stroke={row.color} strokeWidth={2} />}
+                {barWidth > 0 && <line x1={AREA_LEFT + barWidth} x2={AREA_LEFT + barWidth} y1={baseline - barHeight} y2={baseline} stroke={row.color} strokeWidth={2} />}
+                <text x={fits ? AREA_LEFT + 8 : AREA_LEFT + barWidth + 8} y={baseline - barHeight / 2 + 4} fontSize="12" fill="var(--lab-text)">{row.areaText}</text>
+              </g>
+            )
+          })}
+          {playhead !== undefined && <line x1={xFor(playhead)} x2={xFor(playhead)} y1={AREA_TOP} y2={rowsBottom} stroke="var(--lab-text)" strokeWidth={1.5} />}
+          <text x={(AREA_LEFT + right) / 2} y={height - 6} textAnchor="middle" fontSize="11.5" fill="var(--lab-muted)">{xLabel}</text>
+        </svg>
+      </div>
     </div>
   )
 }
@@ -195,12 +199,12 @@ function MomentumPush({ active, onHelp }: { active: boolean; onHelp: OpenHelp })
         </div>
         <div className="lab-chart-pair">
           <div className="lab-chart">
-            <ChartHeading title="力－時間圖" help="impulse" onHelp={onHelp}>{finished && <span className="lab-chip">{compareText(frameA.momentum, frameB.momentum, '動量')}</span>}</ChartHeading>
-            <ForceAreaChart ariaLabel="兩車的力與時間關係，面積為衝量" xMax={timeAxis} xLabel={<>時間 <Sym>t</Sym>（s）</>} force={force} rows={impulseRows} playhead={time} />
+            <ChartHeading title="力－時間圖" help="impulse" onHelp={onHelp} />
+            <ForceAreaChart ariaLabel="兩車的力與時間關係，面積為衝量" xMax={timeAxis} xLabel={<>時間 <Sym>t</Sym>（s）</>} force={force} rows={impulseRows} playhead={time} status={finished && compareText(frameA.momentum, frameB.momentum, '動量')} />
           </div>
           <div className="lab-chart">
-            <ChartHeading title="力－位移圖" help="work" onHelp={onHelp}>{finished && <span className="lab-chip">{compareText(frameA.kinetic, frameB.kinetic, '動能')}</span>}</ChartHeading>
-            <ForceAreaChart ariaLabel="兩車的力與位移關係，面積為功" xMax={displacementAxis} xLabel={<>位移 <Sym>x</Sym>（m）</>} force={force} rows={workRows} />
+            <ChartHeading title="力－位移圖" help="work" onHelp={onHelp} />
+            <ForceAreaChart ariaLabel="兩車的力與位移關係，面積為功" xMax={displacementAxis} xLabel={<>位移 <Sym>x</Sym>（m）</>} force={force} rows={workRows} status={finished && compareText(frameA.kinetic, frameB.kinetic, '動能')} />
           </div>
         </div>
       </section>

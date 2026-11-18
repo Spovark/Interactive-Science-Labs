@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { clamp, snap } from './chartUtils'
 import { scientificTex } from './gravityFormat'
 import { pointerDrag, useElementWidth } from './labHooks'
@@ -15,8 +16,8 @@ const STAGE_MAX_HEIGHT = 430
 // Room kept around the orbits for the bodies, their arrows and their labels; the top also holds the readouts.
 const STAGE_PADDING = 44
 const STAGE_TOP = 66
-// On a narrow screen the readouts take three lines instead of two.
-const STAGE_TOP_NARROW = 84
+// On a narrow screen the kind of orbit goes above the three lines of readouts.
+const STAGE_TOP_NARROW = 98
 const NARROW_WIDTH = 480
 // Metres from the centre of mass to the nearer edge of the animation. The scale is fixed: no setting changes it, so
 // a larger starting separation is drawn larger and an orbit that reaches farther than this runs off the animation.
@@ -37,6 +38,7 @@ function Subscript({ children }: { children: string }) {
 }
 
 type GravityStageProps = {
+  chip: ReactNode
   run: OrbitRun
   frame: OrbitFrame
   masses: { one: number; two: number }
@@ -50,7 +52,7 @@ type GravityStageProps = {
   onLaunchChange: (change: Partial<OrbitInput>) => void
 }
 
-export function GravityStage({ run, frame, masses, lightest, shares, scales, display, editable, onLaunchChange }: GravityStageProps) {
+export function GravityStage({ chip, run, frame, masses, lightest, shares, scales, display, editable, onLaunchChange }: GravityStageProps) {
   const [stageRef, width] = useElementWidth<HTMLDivElement>(560)
   const height = clamp(width * STAGE_ASPECT, STAGE_MIN_HEIGHT, STAGE_MAX_HEIGHT)
   const stageTop = width < NARROW_WIDTH ? STAGE_TOP_NARROW : STAGE_TOP
@@ -94,11 +96,12 @@ export function GravityStage({ run, frame, masses, lightest, shares, scales, dis
     <>
       <div className="lab-stage" ref={stageRef}>
         <div className="lab-stage-top gravity-stage-top">
-          <span>兩個星體的距離 <MathText tex="r" /> = <b><MathText tex={scientificTex(frame.distance * scales.length, 'm')} /></b></span>
           <span className="gravity-readout-group">
+            <span>兩個星體的距離 <MathText tex="r" /> = <b><MathText tex={scientificTex(frame.distance * scales.length, 'm')} /></b></span>
             <span>速率 <MathText tex="v_1" /> = <b><MathText tex={scientificTex(shares.one * frame.speed * scales.speed, 'm/s')} /></b></span>
             <span>速率 <MathText tex="v_2" /> = <b><MathText tex={scientificTex(shares.two * frame.speed * scales.speed, 'm/s')} /></b></span>
           </span>
+          <span className="lab-chip lab-stage-chip">{chip}</span>
         </div>
         <svg width="100%" height={height} role="img" aria-label="兩個星體受到彼此的萬有引力，各自繞著質心運動">
           <path d={orbit(-shares.one)} fill="none" stroke={COLOR_ONE} strokeWidth={1.5} strokeOpacity={0.55} />
@@ -135,8 +138,8 @@ export function GravityStage({ run, frame, masses, lightest, shares, scales, dis
         <LegendItem color={COLOR_ONE} kind="dot">星體 1</LegendItem>
         <LegendItem color={COLOR_TWO} kind="dot">星體 2</LegendItem>
         <span className="lab-legend-item"><span className="gravity-centre-key" aria-hidden="true">✕</span>質心</span>
-        {display.velocity && <LegendItem color="var(--lab-text)" kind="line">速度</LegendItem>}
-        {display.force && <LegendItem color={COLOR_FORCE} kind="line">萬有引力 <b><MathText tex={scientificTex(scales.energy / scales.length / frame.distance ** 2, 'N')} /></b></LegendItem>}
+        {display.velocity && <LegendItem color="var(--lab-text)" kind="open-arrow" width={1.4}>速度</LegendItem>}
+        {display.force && <LegendItem color={COLOR_FORCE} kind="arrow" width={2.8}>萬有引力 <b><MathText tex={scientificTex(scales.energy / scales.length / frame.distance ** 2, 'N')} /></b></LegendItem>}
       </Legend>
     </>
   )

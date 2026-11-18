@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import MathText from './MathText'
 import { clamp, formatTick, formatValue, linearScale, niceTicks, tracePath } from './chartUtils'
 import { horizontalDrag, useElementWidth } from './labHooks'
@@ -36,6 +36,65 @@ export function HelpDialog({ paragraphs, onClose }: { paragraphs: ReactNode[]; o
         <button className="lab-secondary" onClick={onClose}>關閉</button>
       </section>
     </div>
+  )
+}
+
+// An "i" for a short note of 50 characters or fewer: it shows while the pointer rests on it, while it has keyboard
+// focus, or after a tap, and a tap anywhere else hides it. Longer explanations go in a "?" that opens HelpDialog.
+// The note is placed against the window, not its container, so a panel that scrolls or clips cannot cut it off.
+export function InfoHint({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  const bubbleRef = useRef<HTMLSpanElement>(null)
+  const shown = open || hovered || focused
+  useEffect(() => {
+    if (!open) return
+    const close = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  useEffect(() => {
+    if (!shown) return
+    // Above the "i", starting a little to its left, moved back inside the window when it would stick out.
+    const place = () => {
+      const button = ref.current?.getBoundingClientRect()
+      const bubble = bubbleRef.current
+      if (!button || !bubble) return
+      const edge = 8
+      const left = clamp(button.left - 40, edge, Math.max(edge, window.innerWidth - bubble.offsetWidth - edge))
+      const above = button.top - bubble.offsetHeight - 8
+      bubble.style.left = `${left}px`
+      bubble.style.top = `${above >= edge ? above : button.bottom + 8}px`
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [shown])
+  return (
+    <span
+      ref={ref}
+      className={`lab-info${shown ? ' is-open' : ''}`}
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true) }}
+      onPointerLeave={() => setHovered(false)}
+    >
+      <button
+        className="lab-help-button lab-help-small lab-info-button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        onFocus={(event) => setFocused(event.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
+      >i</button>
+      <span ref={bubbleRef} className="lab-info-bubble" role="tooltip">{children}</span>
+    </span>
   )
 }
 
@@ -173,11 +232,24 @@ export function Legend({ children }: { children: ReactNode }) {
 
 type LegendItemProps = {
   color: string
-  kind?: 'line' | 'block' | 'dashed' | 'dot'
+  // 'arrow' and 'open-arrow' draw the same arrows as VectorArrow, filled for forces and open for velocities.
+  kind?: 'line' | 'block' | 'dashed' | 'dot' | 'arrow' | 'open-arrow'
+  // Line width of an arrow key, to match the arrows it stands for.
+  width?: number
   children: ReactNode
 }
 
-export function LegendItem({ color, kind = 'block', children }: LegendItemProps) {
+export function LegendItem({ color, kind = 'block', width, children }: LegendItemProps) {
+  if (kind === 'arrow' || kind === 'open-arrow') {
+    return (
+      <span className="lab-legend-item">
+        <svg className="lab-key-arrow" width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
+          <VectorArrow x={1} y={6} dx={20} dy={0} color={color} width={width ?? (kind === 'arrow' ? 2.5 : 1.4)} open={kind === 'open-arrow'} />
+        </svg>
+        {children}
+      </span>
+    )
+  }
   return <span className="lab-legend-item"><i className={`lab-key is-${kind}`} style={{ color }} />{children}</span>
 }
 
@@ -329,23 +401,21 @@ type TimelineBarProps = {
   time: number
   // A looping timeline never shows「重播」.
   looping?: boolean
-  // What the time is measured in; seconds unless given.
-  unit?: ReactNode
-  // Leaves out the time next to the slider.
-  hideTime?: boolean
+  // Replaces「t = … s」next to the slider, for a time in other units.
+  timeText?: ReactNode
   onToggle: () => void
   onRewind: () => void
   onSeek: (position: number) => void
 }
 
-export function TimelineBar({ position, length, playing, time, looping = false, unit = 's', hideTime = false, onToggle, onRewind, onSeek }: TimelineBarProps) {
+export function TimelineBar({ position, length, playing, time, looping = false, timeText, onToggle, onRewind, onSeek }: TimelineBarProps) {
   const finished = !looping && position >= length
   return (
     <div className="lab-timeline">
       <button onClick={onToggle}>{playing ? '暫停' : finished ? '重播' : '播放'}</button>
       <button className="lab-secondary" onClick={onRewind}>回到起點</button>
       <input type="range" aria-label="時間軸" min={0} max={1} step={0.001} value={length > 0 ? position / length : 0} onChange={(event) => onSeek(Number(event.target.value) * length)} />
-      {!hideTime && <span className="lab-time"><MathText tex="t" /> = {time.toFixed(2)} {unit}</span>}
+      <span className="lab-time">{timeText ?? <><MathText tex="t" /> = {time.toFixed(2)} s</>}</span>
     </div>
   )
 }

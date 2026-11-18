@@ -141,14 +141,22 @@ type FlightTrailProps = {
 // Seconds of motion over which the flash at the moment the ball leaves the circle fades out.
 const LEAVE_FLASH_TIME = 0.6
 
-// Height at the top of the animation covered by the readouts.
-const READOUT_ROOM = 50
+// The readouts take three light lines at the top left and may cover the animation; the outcome sits at the top right.
+// Across the full width only the outcome's height is kept clear, so the energy note goes just below it, beside the
+// readouts. When the animation is too narrow for the note to fit beside them, it goes below the readouts instead.
+const READOUT_WIDTH = 140
+const READOUT_HEIGHT = 64
+const OUTCOME_HEIGHT = 38
+function readoutRoom(width: number) {
+  return width - ENERGY_NOTE_WIDTH >= READOUT_WIDTH ? OUTCOME_HEIGHT : READOUT_HEIGHT
+}
 
 // The height at which all of the kinetic energy has become potential energy. When that is above or below what the
 // animation shows, a note at that edge gives the height instead, so the line never just disappears.
 export function EnergyLine({ y, width, height, level }: { y: number; width: number; height: number; level: number }) {
+  const room = readoutRoom(width)
   const name = <>動能全轉位能之高度（<Sym>K</Sym> = 0, <Sym>U</Sym> = max）</>
-  if (y > READOUT_ROOM && y < height) {
+  if (y > room && y < height) {
     return (
       <g>
         <line x1={0} x2={width} y1={y} y2={y} stroke={COLOR_TOTAL} strokeDasharray="6 5" strokeWidth={1.5} />
@@ -156,8 +164,8 @@ export function EnergyLine({ y, width, height, level }: { y: number; width: numb
       </g>
     )
   }
-  const above = y <= READOUT_ROOM
-  return <text x={width - 8} y={above ? READOUT_ROOM + ENERGY_NOTE_DROP : height - 8} textAnchor="end" fontSize="11" fill={COLOR_TOTAL}>{above ? '↑' : '↓'} {name}在畫面{above ? '上' : '下'}方，<Sym>h</Sym> = {formatValue(level, 2)} m</text>
+  const above = y <= room
+  return <text x={width - 8} y={above ? room + ENERGY_NOTE_DROP : height - 8} textAnchor="end" fontSize="11" fill={COLOR_TOTAL}>{above ? '↑' : '↓'} {name}在畫面{above ? '上' : '下'}方，<Sym>h</Sym> = {formatValue(level, 2)} m</text>
 }
 
 type Box = { left: number; right: number; top: number; bottom: number }
@@ -235,11 +243,12 @@ export function LeaveFlash({ run, time, place, label, width, height, mass, force
   const forces = forceVectors(leaveFrame, mass)
   const arrow = (vector: { x: number; y: number }, scale: number) => segmentBoxes(point.x, point.y, point.x + vector.x * scale, point.y - vector.y * scale, 8)
   const obstacles: Box[] = [
-    { left: 0, right: width, top: 0, bottom: READOUT_ROOM },
+    { left: 0, right: width, top: 0, bottom: readoutRoom(width) },
+    { left: 0, right: READOUT_WIDTH, top: 0, bottom: READOUT_HEIGHT },
     { left: point.x - 12, right: point.x + 12, top: point.y - 12, bottom: point.y + 12 },
-    ...(energyY > READOUT_ROOM
+    ...(energyY > readoutRoom(width)
       ? [{ left: 0, right: width, top: energyY - 3, bottom: energyY + 3 }, { left: width - ENERGY_LABEL_WIDTH, right: width, top: energyY - 20, bottom: energyY + 3 }]
-      : [{ left: width - ENERGY_NOTE_WIDTH, right: width, top: READOUT_ROOM, bottom: READOUT_ROOM + ENERGY_NOTE_DROP + 6 }]),
+      : [{ left: width - ENERGY_NOTE_WIDTH, right: width, top: readoutRoom(width), bottom: readoutRoom(width) + ENERGY_NOTE_DROP + 6 }]),
     { left: 0, right: width, top: groundY - 3, bottom: groundY + 3 },
     groundLabel === 'left' ? { left: 0, right: 48, top: groundY - 20, bottom: groundY + 3 } : { left: width - 48, right: width, top: groundY - 20, bottom: groundY + 3 },
     ...arrow(forces.constraint, forceScale),

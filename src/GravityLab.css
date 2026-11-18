@@ -51,13 +51,11 @@
 .gravity-cases tr.is-current td:last-child { border-radius: 0 6px 6px 0; }
 .gravity-cases-note { margin: 6px 0 0; color: var(--lab-muted); font-size: .8rem; }
 
-/* Readouts stack in two lines on the right, so everything lines up at the top. */
-.gravity-stage-top { align-items: flex-start; color: var(--lab-muted); font-size: .74rem; }
+/* Readouts stack in three lines on the left and the kind of orbit sits on the right, so everything lines up at the top. */
+.gravity-stage-top { align-items: flex-start; color: var(--lab-muted); font-size: .72rem; }
 .gravity-stage-top b { color: var(--lab-muted); font-weight: 500; }
-/* The kind of orbit and the sign of its energy, filled with the accent so it stands out from the readouts. */
-.lab-page .gravity-kind { padding: 3px 12px; background: var(--lab-accent); color: var(--lab-surface); font-size: .86rem; font-weight: 700; }
 .gravity-stage-top span { white-space: nowrap; }
-.gravity-readout-group { display: grid; gap: 2px; justify-items: end; }
+.gravity-readout-group { display: grid; gap: 1px; }
 
 .gravity-centre-key { color: var(--lab-text); font-weight: 700; line-height: 1; }
 
@@ -68,7 +66,7 @@
 .lab-page .gravity-toolbar-choice button { padding: 4px 10px; font-size: .8rem; white-space: nowrap; }
 .gravity-rate { display: inline-flex; align-items: center; gap: 6px; }
 .gravity-rate b { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
-.gravity-pace { color: var(--lab-muted); white-space: nowrap; }
+.gravity-label-with-hint { display: inline-flex; align-items: center; gap: 4px; }
 .gravity-check { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
 .gravity-check input { margin: 0; accent-color: var(--lab-accent); }
 
@@ -79,7 +77,6 @@
 .gravity-run-note { margin: 10px 0 0; color: var(--lab-muted); font-size: .85rem; line-height: 1.7; }
 
 @media (max-width: 560px) {
-  .gravity-stage-top { flex-direction: column; gap: 2px; font-size: .7rem; }
-  .gravity-readout-group { justify-items: start; }
+  .gravity-stage-top { flex-direction: column-reverse; gap: 4px; font-size: .7rem; }
   .gravity-metrics { flex-direction: row; }
 }

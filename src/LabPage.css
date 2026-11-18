@@ -82,6 +82,12 @@
 .lab-plots { display: grid; gap: 14px; }
 .lab-chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lab-chart-heading h2 { margin: 0; }
+/* A short note above its "i", shown on hover, keyboard focus, or after a tap. InfoHint places it against the window;
+   it wraps past 16em. */
+.lab-info { display: inline-flex; font-weight: 400; }
+.lab-page .lab-info-button { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; }
+.lab-info-bubble { position: fixed; top: 0; left: 0; z-index: 50; width: max-content; max-width: min(16em, calc(100vw - 16px)); padding: 6px 10px; border: 1px solid var(--lab-border); border-radius: 8px; background: var(--lab-surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); color: var(--lab-text); font-size: .8rem; font-style: normal; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; visibility: hidden; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.lab-info.is-open .lab-info-bubble { visibility: visible; opacity: 1; }
 .lab-page .lab-help-button { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; background: var(--lab-help-bg); color: var(--lab-help-text); }
 .lab-page .lab-help-small { width: 18px; height: 18px; min-width: 18px; margin-left: 5px; font-size: .72rem; line-height: 18px; vertical-align: middle; }
 .lab-metrics { display: flex; gap: 8px; }
@@ -117,6 +123,9 @@
 
 .lab-heading-side { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .lab-chip { padding: 2px 10px; border-radius: 999px; background: var(--lab-status-bg); color: var(--lab-status-text); font-size: .78rem; font-weight: 650; white-space: nowrap; }
+/* The state shown in an animation or chart (kind of orbit, outcome of the run), filled with the accent so it stands out from the readouts. */
+.lab-page .lab-stage-chip { padding: 3px 12px; background: var(--lab-accent); color: var(--lab-surface); font-size: .86rem; font-weight: 700; }
+@media (max-width: 560px) { .lab-page .lab-stage-chip { padding: 2px 9px; font-size: .8rem; } }
 .lab-caption { color: var(--lab-muted); font-size: .78rem; white-space: nowrap; }
 .lab-page .lab-small-button { padding: 4px 10px; font-size: .8rem; }
 
@@ -141,6 +150,7 @@
 .lab-key.is-line { height: 3px; border-radius: 0; }
 .lab-key.is-dashed { height: 0; border-top: 2px dashed currentColor; border-radius: 0; background: none; }
 .lab-key.is-dot { width: 10px; border-radius: 50%; }
+.lab-key-arrow { flex: none; overflow: visible; }
 
 /* The animation needs the full width on narrow screens, so the panel moves below it. */
 @media (max-width: 760px) {

@@ -89,10 +89,11 @@ type StageProps = {
   settings: TrackSettings
   options: StageOptions
   editable: boolean
+  chip: string
   onChange: (change: Partial<TrackSettings>) => void
 }
 
-function TrackStage({ run, frame, time, settings, options, editable, onChange }: StageProps) {
+function TrackStage({ run, frame, time, settings, options, editable, chip, onChange }: StageProps) {
   const layout = layoutOf(settings)
   const { kind, mass, radius } = settings
   const { stageRef, width, height, scale, following, roomBelow, toX, toY, toWorld } = useStageCamera(viewFor(layout, radius), frame, options, STAGE_MAX_HEIGHT)
@@ -180,8 +181,9 @@ function TrackStage({ run, frame, time, settings, options, editable, onChange }:
         <span className="circle-readout-group">
           <span>速率 <MathText tex="v" /> = <b>{formatValue(frame.speed)}</b> m/s</span>
           <span>高度 <MathText tex="h" /> = <b>{formatValue(frame.y, 2)}</b> m</span>
+          <span>正向力 <MathText tex="N" /> = <b>{formatValue(frame.force)}</b> N</span>
         </span>
-        <span>正向力 <MathText tex="N" /> = <b>{formatValue(frame.force)}</b> N</span>
+        <span className="lab-chip lab-stage-chip">{chip}</span>
       </div>
       <svg width="100%" height={height} role="img" aria-label={kind === 'outside' ? '小球從圓形軌道外側的最高點往下滑' : layout === 'height' ? '小球從斜坡滑下，進入圓形軌道' : layout === 'half' ? '小球從水平地面出發，進入半圓形軌道' : '小球從圓形軌道的最低點出發'}>
         {scenery}
@@ -306,8 +308,8 @@ function VerticalCircleTrack({ active, onHelp, advanced, onAdvancedChange }: { a
         <p className="lab-note">{NOTES[layout]}</p>
       </aside>
       <section className="lab-plots">
-        <StageCard title="小球運動" help={STAGE_HELP[layout]} onHelp={onHelp} chip={chipLabel(run, scene)} options={options} onOptionsChange={changeOptions}>
-          <TrackStage run={run} frame={frame} time={time} settings={settings} options={options} editable={editable} onChange={update} />
+        <StageCard title="小球運動" help={STAGE_HELP[layout]} onHelp={onHelp} options={options} onOptionsChange={changeOptions}>
+          <TrackStage run={run} frame={frame} time={time} settings={settings} options={options} editable={editable} chip={chipLabel(run, scene)} onChange={update} />
           <TimelineBar position={time} time={time} length={run.duration} looping={run.periodic} playing={playback.playing} onToggle={playback.toggle} onRewind={playback.rewind} onSeek={seek} />
           <StageToolbar options={options} onOptionsChange={changeOptions} rate={rate} onRateChange={setRate} onHelp={onHelp} />
           <RunNote run={run} scene={scene} />

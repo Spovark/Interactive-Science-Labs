@@ -25,14 +25,13 @@ type StageCardProps = {
   title: string
   help: CircleHelpTopic
   onHelp: OpenHelp
-  chip: string
   options: StageOptions
   onOptionsChange: (change: Partial<StageOptions>) => void
   children: ReactNode
 }
 
 // The animation card. Enlarged, it covers the window until the button or the Escape key puts it back.
-export function StageCard({ title, help, onHelp, chip, options, onOptionsChange, children }: StageCardProps) {
+export function StageCard({ title, help, onHelp, options, onOptionsChange, children }: StageCardProps) {
   const { enlarged, closeUp } = options
 
   useEffect(() => {
@@ -52,7 +51,6 @@ export function StageCard({ title, help, onHelp, chip, options, onOptionsChange,
   return (
     <div className={`lab-chart lab-stage-card${enlarged ? ' circle-enlarged' : ''}`}>
       <ChartHeading title={title} help={help} onHelp={onHelp}>
-        <span className="lab-chip">{chip}</span>
         {enlarged && <button className="lab-secondary lab-small-button" aria-pressed={closeUp} onClick={() => onOptionsChange({ closeUp: !closeUp })}>{closeUp ? '拉遠' : '拉近'}</button>}
         <button className="lab-secondary lab-small-button" onClick={() => onOptionsChange({ enlarged: !enlarged })}>{enlarged ? '縮小' : '放大'}</button>
       </ChartHeading>

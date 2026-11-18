@@ -1,16 +1,16 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { clamp } from './chartUtils'
-import { COLOR_ONE, COLOR_POTENTIAL, COLOR_TOTAL, COLOR_TWO, EnergyReadout, EnergyTimeChart, PotentialChart } from './GravityCharts'
+import { EnergyReadout, EnergyTimeChart, PotentialChart } from './GravityCharts'
 import { scientificTex, splitScientific } from './gravityFormat'
 import { GravityStage, type StageDisplay } from './GravityStage'
 import { ANGLE_RANGE, massShares, orbitScales, solveOrbit, SPEED_FACTOR_RANGE, VIEW_REACH, type OrbitInput, type OrbitKind, type OrbitRun, type OrbitScales } from './gravityPhysics'
 import { usePanelFit, usePlayback } from './labHooks'
-import { ChartHeading, HelpDialog, Legend, LegendItem, NumberField, Slider, Switch, TimelineBar } from './LabShared'
+import { ChartHeading, HelpDialog, InfoHint, NumberField, Slider, Switch, TimelineBar } from './LabShared'
 import MathText from './MathText'
 import './LabPage.css'
 import './GravityLab.css'
 
-type HelpTopic = 'stage' | 'mass' | 'speed' | 'orbit' | 'energy' | 'potential'
+type HelpTopic = 'stage' | 'bodies' | 'speed' | 'orbit' | 'energy' | 'potential'
 type Settings = { massOne: number; massTwo: number; separation: number; speedFactor: number; angleDegrees: number }
 // Powers of ten a slider runs between, and the ones marked under it.
 type PowerRange = { min: number; max: number; marks: number[] }
@@ -65,12 +65,12 @@ const HELP_CONTENT: Record<HelpTopic, ReactNode[]> = {
     <>所以兩個星體各自繞著質心運動，軌道的形狀相同，大小和質量成反比。兩個星體的動量大小相等、方向相反，速率 <MathText tex="v_1" />、<MathText tex="v_2" /> 也和質量成反比：</>,
     <MathText tex="m_1 v_1 = m_2 v_2" display />,
     <><MathText tex="m_1" /> 遠大於 <MathText tex="m_2" /> 時，質心幾乎和星體 1 重合，星體 1 幾乎不動。課本裡把質量很大的星體當成固定不動，就是這種情形。</>,
-    '實際的運動要好幾天甚至好幾年，所以動畫加快播放，工具列標出畫面上的 1 秒相當於多少秒。畫面的比例固定：一開始的距離調大，畫面上的軌道也跟著變大，太大的軌道會超出畫面。',
+    '實際的運動要好幾天甚至好幾年，所以動畫加快播放，把滑鼠移到播放速度旁的 i 上（手機上點一下），可以看到畫面上的 1 秒相當於多少秒；時間軸右邊的 t 是運動經過的時間，整段運動不到一年時以天為單位，否則以年為單位。畫面的比例固定：一開始的距離調大，畫面上的軌道也跟著變大，太大的軌道會超出畫面。',
   ],
-  mass: [
-    '滑桿以指數的方式調整：每往右移動一格，數值大約變成 1.26 倍，移動 10 格正好變成 10 倍。也可以在右上方直接輸入數值和 10 的次方。',
-    <>作為對照：月球的質量約 <MathText tex="7.4	imes10^{22}\ 	ext{kg}" />，地球約 <MathText tex="5.97	imes10^{24}\ 	ext{kg}" />，地球到月球的距離約 <MathText tex="3.8	imes10^{8}\ 	ext{m}" />。</>,
-    <>改變質量或距離時，初速率會跟著調整，讓軌道的形狀保持不變。兩個星體各自繞質心的軌道大小，只和質量比 <MathText tex="m_1 : m_2" /> 有關。</>,
+  bodies: [
+    '質量的滑桿以指數的方式調整：每往右移動一格，數值大約變成 1.26 倍，移動 10 格正好變成 10 倍。也可以在右上方直接輸入數值和 10 的次方。',
+    <>作為對照：月球的質量約 <MathText tex="7.4\times10^{22}\ \text{kg}" />，地球約 <MathText tex="5.97\times10^{24}\ \text{kg}" />，地球到月球的距離約 <MathText tex="3.8\times10^{8}\ \text{m}" />。</>,
+    '改變質量或距離時，初速率會跟著調整，讓軌道的形狀保持不變。',
   ],
   speed: [
     <><MathText tex="v_0" /> 是一開始星體 2 相對於星體 1 的速率。在質心靜止的坐標系裡，兩個星體的速度方向相反，所以 <MathText tex="v_0 = v_1 + v_2" />。</>,
@@ -96,7 +96,7 @@ const HELP_CONTENT: Record<HelpTopic, ReactNode[]> = {
     <MathText tex="U = -\frac{Gm_1m_2}{r}" display />,
     <><MathText tex="r" /> 是兩個星體的距離，<MathText tex="G" /> 是重力常數。只有萬有引力作功，所以力學能守恆：</>,
     <MathText tex="E = K_1 + K_2 + U" display />,
-    '上方的長條把重力位能從 0 往左畫，再把動能接在它的末端往右畫，末端正好落在力學能的位置。兩個星體靠近時，重力位能減少多少，動能就增加多少。',
+    '兩個星體靠近時，重力位能減少多少，兩個星體的動能合計就增加多少，所以力學能的線保持水平。圖下方列出時間軸目前這個時刻的各項能量。',
     <>兩個星體的動量大小相等，所以動能和質量成反比，<MathText tex="K_1 : K_2 = m_2 : m_1" />。<MathText tex="m_1" /> 遠大於 <MathText tex="m_2" /> 時，<MathText tex="K_1" /> 趨近 0，力學能就是課本裡的式子：</>,
     <MathText tex="E = \frac{1}{2}m_2v_2^{2} - \frac{Gm_1m_2}{r}" display />,
   ],
@@ -150,6 +150,17 @@ function multipleTex(value: number, symbol: string) {
   return `${value.toFixed(value < 10 ? 2 : value < 100 ? 1 : 0)}\\,${symbol}`
 }
 
+const SECONDS_PER_DAY = 86400
+const SECONDS_PER_YEAR = 365.25 * SECONDS_PER_DAY
+
+// The time in days when the whole run is shorter than a year, otherwise in years. The unit and the number of decimals
+// stay the same all through the run so the digits do not jump about.
+function elapsedText(seconds: number, total: number) {
+  const [unit, name] = total < SECONDS_PER_YEAR ? [SECONDS_PER_DAY, '天'] : [SECONDS_PER_YEAR, '年']
+  const decimals = clamp(2 - Math.floor(Math.log10(total / unit)), 0, 6)
+  return <><MathText tex="t" /> = {(seconds / unit).toFixed(decimals)} {name}</>
+}
+
 function Metric({ name, value, note }: { name: string; value: ReactNode; note?: ReactNode }) {
   return <div><span>{name}</span><b>{value}</b>{note && <small>{note}</small>}</div>
 }
@@ -167,8 +178,8 @@ function RunSummary({ run, scales }: { run: OrbitRun; scales: OrbitScales }) {
   return (
     <>
       <div className="lab-metrics gravity-metrics">
-        <Metric name="最近距離" value={<MathText tex={scientificTex(run.nearest * scales.length, 'm')} />} note={<MathText tex={`= ${multipleTex(run.nearest, 'r_0')}`} />} />
-        <Metric name="最遠距離" value={open ? '無限遠' : <MathText tex={scientificTex(run.farthest * scales.length, 'm')} />} note={open ? undefined : <MathText tex={`= ${multipleTex(run.farthest, 'r_0')}`} />} />
+        <Metric name="最近距離" value={<MathText tex={multipleTex(run.nearest, 'r_0')} />} note={<MathText tex={`= ${scientificTex(run.nearest * scales.length, 'm')}`} />} />
+        <Metric name="最遠距離" value={open ? '無限遠' : <MathText tex={multipleTex(run.farthest, 'r_0')} />} note={open ? undefined : <MathText tex={`= ${scientificTex(run.farthest * scales.length, 'm')}`} />} />
         <Metric name="週期" value={run.period === null ? '不會回來' : <MathText tex={scientificTex(run.period * scales.time, 's')} />} />
       </div>
       <p className="gravity-run-note">{notes[run.kind]}</p>
@@ -239,10 +250,10 @@ function GravityLab() {
         <p className="lab-intro">調整兩個星體的質量和距離，觀察它們在萬有引力作用下的軌道，以及動能和重力位能如何互相轉換。</p>
         <div className="lab-layout lab-scene">
           <aside className="lab-panel" ref={panelRef}>
-            <h2>星體設定</h2>
+            <h2 className="gravity-label-with-hint">星體設定{helpButton('bodies', '星體設定')}</h2>
             <PowerControl label={<>質量 <MathText tex="m_1" /></>} name="星體 1 的質量" unit="kg" value={massOne} range={MASS_RANGE} onChange={(mass) => changeScale({ massOne: mass })} />
             <PowerControl label={<>質量 <MathText tex="m_2" /></>} name="星體 2 的質量" unit="kg" value={massTwo} range={MASS_RANGE} onChange={(mass) => changeScale({ massTwo: mass })} />
-            <p className="gravity-line"><span>質量比{helpButton('mass', '質量與距離')}</span><MathText tex={`m_1 : m_2 = ${ratioText(massOne, massTwo)}`} /></p>
+            <p className="gravity-line"><span>質量比<InfoHint label="質量比的說明">兩個星體各自繞質心的軌道大小，只和質量比 <MathText tex="m_1 : m_2" /> 有關。</InfoHint></span><MathText tex={`m_1 : m_2 = ${ratioText(massOne, massTwo)}`} /></p>
             <div className="lab-control">
               <div className="lab-control-head">
                 <label htmlFor={separationId}>一開始的距離 <MathText tex="r_0" /></label>
@@ -288,18 +299,17 @@ function GravityLab() {
           </aside>
           <section className="lab-plots">
             <div className="lab-chart lab-stage-card">
-              <ChartHeading title="星體運動" help="stage" onHelp={setHelpTopic}><span className="lab-chip gravity-kind">{KIND_CHIPS[run.kind]}（<MathText tex={KIND_ENERGY[run.kind]} />）</span></ChartHeading>
-              <GravityStage run={run} frame={frame} masses={{ one: massOne, two: massTwo }} lightest={10 ** MASS_RANGE.min} shares={shares} scales={scales} display={display} editable={editable} onLaunchChange={dragLaunch} />
-              <TimelineBar position={time} time={time} hideTime length={run.duration} looping={run.periodic} playing={playback.playing} onToggle={playback.toggle} onRewind={playback.rewind} onSeek={seek} />
+              <ChartHeading title="星體運動" help="stage" onHelp={setHelpTopic} />
+              <GravityStage chip={<>{KIND_CHIPS[run.kind]}（<MathText tex={KIND_ENERGY[run.kind]} />）</>} run={run} frame={frame} masses={{ one: massOne, two: massTwo }} lightest={10 ** MASS_RANGE.min} shares={shares} scales={scales} display={display} editable={editable} onLaunchChange={dragLaunch} />
+              <TimelineBar position={time} time={time} timeText={elapsedText(time * scales.time, run.duration * scales.time)} length={run.duration} looping={run.periodic} playing={playback.playing} onToggle={playback.toggle} onRewind={playback.rewind} onSeek={seek} />
               <div className="gravity-toolbar">
                 <div className="gravity-toolbar-group">
-                  <span className="gravity-toolbar-label">播放速度</span>
+                  <span className="gravity-toolbar-label gravity-label-with-hint">播放速度<InfoHint label="播放速度的說明">畫面上的 1 秒是 <MathText tex={scientificTex(pace * scales.time, 's', 1)} /></InfoHint></span>
                   <div className="gravity-rate" role="group" aria-label="播放速度">
                     <button className="lab-secondary lab-small-button" disabled={rateIndex <= 0} onClick={() => setRate(RATES[rateIndex - 1])} aria-label="放慢">−</button>
                     <b>{rate} 倍</b>
                     <button className="lab-secondary lab-small-button" disabled={rateIndex >= RATES.length - 1} onClick={() => setRate(RATES[rateIndex + 1])} aria-label="加快">＋</button>
                   </div>
-                  <span className="gravity-pace">畫面上的 1 秒是 <MathText tex={scientificTex(pace * scales.time, 's', 1)} /></span>
                 </div>
                 <div className="gravity-toolbar-group">
                   <span className="gravity-toolbar-label">向量的顯示</span>
@@ -312,18 +322,13 @@ function GravityLab() {
             <div className="lab-chart-pair">
               <div className="lab-chart">
                 <ChartHeading title="E-t 圖" help="energy" onHelp={setHelpTopic} />
-                <EnergyReadout frame={frame} shares={shares} scales={scales} />
                 <EnergyTimeChart run={run} shares={shares} scales={scales} time={time} onSeek={seek} />
+                <EnergyReadout frame={frame} shares={shares} scales={scales} chart="time" />
               </div>
               <div className="lab-chart">
                 <ChartHeading title="E-r 圖" help="potential" onHelp={setHelpTopic} />
-                <Legend>
-                  <LegendItem color={COLOR_POTENTIAL} kind="line">重力位能 <MathText tex="U" /></LegendItem>
-                  <LegendItem color={COLOR_TOTAL} kind="line">力學能 <MathText tex="E" /></LegendItem>
-                  <LegendItem color={COLOR_ONE}>動能 <MathText tex="K_1" /></LegendItem>
-                  <LegendItem color={COLOR_TWO}>動能 <MathText tex="K_2" /></LegendItem>
-                </Legend>
                 <PotentialChart run={run} frame={frame} shares={shares} scales={scales} />
+                <EnergyReadout frame={frame} shares={shares} scales={scales} chart="potential" />
               </div>
             </div>
           </section>
