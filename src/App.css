@@ -177,6 +177,14 @@ main {
 .circle-art-ball { fill: var(--accent); }
 .circle-art-arrow { fill: none; stroke: var(--momentum-a); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 
+.gravity-art-orbit { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.gravity-art-link { stroke: var(--text); stroke-width: 1; stroke-dasharray: 2 4; }
+.gravity-art-star { fill: var(--momentum-a); }
+.gravity-art-planet { fill: var(--accent); }
+.gravity-art-ghost { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.gravity-art-centre { fill: none; stroke: var(--text-h); stroke-width: 2; stroke-linecap: round; }
+.gravity-art-arrow { fill: none; stroke: var(--momentum-b); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
 .ticks {
   position: relative;
   width: 100%;

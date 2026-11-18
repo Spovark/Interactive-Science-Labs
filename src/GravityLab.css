@@ -1,0 +1,85 @@
+.gravity-page {
+  --gravity-one: #d9692a;
+  --gravity-two: #0b8f84;
+  --gravity-potential: #2563eb;
+  --gravity-total: #a032f5;
+  --gravity-force: #8e2a5b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gravity-page {
+    --gravity-one: #e08445;
+    --gravity-two: #2bb5a8;
+    --gravity-potential: #4f8fe8;
+    --gravity-total: #a56cf0;
+    --gravity-force: #c4609a;
+  }
+}
+
+/* A number times a power of ten: the power is a small field raised like a superscript. */
+.gravity-power-input { align-items: baseline; gap: 4px; }
+.lab-number-input.gravity-mantissa { width: calc(4ch + 22px); }
+.gravity-times { color: var(--lab-text); }
+.lab-number-input.gravity-exponent { position: relative; top: -.5em; width: calc(2ch + 20px); margin-left: -3px; font-size: .8em; }
+
+/* Powers of ten under a logarithmic slider, showing that equal steps multiply the value by the same factor. */
+.gravity-log-scale { display: flex; justify-content: space-between; margin: 1px 6px 0; color: var(--lab-muted); font-size: .7rem; line-height: 1.3; }
+.gravity-log-scale > span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.gravity-log-scale > span > span { flex: none; }
+
+/* A name on the left and its value on the right. */
+.gravity-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 14px; font-size: .91rem; font-weight: 650; }
+.gravity-line > span:first-child { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.gravity-derived { margin-bottom: 14px; padding: 9px 10px; border-radius: 8px; background: var(--lab-metric-bg); }
+.gravity-derived .gravity-line { margin: 0; }
+.gravity-derived .gravity-line + .gravity-line { margin-top: 6px; }
+
+/* The launch, which decides the shape of the orbit, in a box of its own. */
+.gravity-primary { margin: 0 -7px 16px; padding: 10px 7px; border: 1px solid var(--lab-border); border-radius: 10px; background: var(--lab-note-bg); }
+.gravity-primary > :last-child { margin-bottom: 0; }
+.gravity-primary .lab-segmented { background: var(--lab-surface); }
+.gravity-field-label { display: flex; align-items: center; }
+.gravity-formula { margin-bottom: 8px; }
+
+.gravity-page .lab-panel > .lab-secondary { margin-bottom: 14px; }
+
+.gravity-cases { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.gravity-cases th, .gravity-cases td { padding: 5px 6px; border-bottom: 1px solid var(--lab-border-soft); text-align: left; }
+.gravity-cases th { color: var(--lab-muted); font-weight: 600; white-space: nowrap; }
+.gravity-cases tr.is-current th, .gravity-cases tr.is-current td { background: var(--lab-status-bg); color: var(--lab-status-text); }
+.gravity-cases tr.is-current th { border-radius: 6px 0 0 6px; font-weight: 700; }
+.gravity-cases tr.is-current td:last-child { border-radius: 0 6px 6px 0; }
+.gravity-cases-note { margin: 6px 0 0; color: var(--lab-muted); font-size: .8rem; }
+
+/* Readouts stack in two lines on the right, so everything lines up at the top. */
+.gravity-stage-top { align-items: flex-start; color: var(--lab-muted); font-size: .74rem; }
+.gravity-stage-top b { color: var(--lab-muted); font-weight: 500; }
+/* The kind of orbit and the sign of its energy, filled with the accent so it stands out from the readouts. */
+.lab-page .gravity-kind { padding: 3px 12px; background: var(--lab-accent); color: var(--lab-surface); font-size: .86rem; font-weight: 700; }
+.gravity-stage-top span { white-space: nowrap; }
+.gravity-readout-group { display: grid; gap: 2px; justify-items: end; }
+
+.gravity-centre-key { color: var(--lab-text); font-weight: 700; line-height: 1; }
+
+.gravity-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 10px; font-size: .84rem; }
+.gravity-toolbar-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.gravity-toolbar-label { color: var(--lab-muted); font-weight: 650; white-space: nowrap; }
+.gravity-toolbar-choice { display: inline-flex; }
+.lab-page .gravity-toolbar-choice button { padding: 4px 10px; font-size: .8rem; white-space: nowrap; }
+.gravity-rate { display: inline-flex; align-items: center; gap: 6px; }
+.gravity-rate b { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
+.gravity-pace { color: var(--lab-muted); white-space: nowrap; }
+.gravity-check { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.gravity-check input { margin: 0; accent-color: var(--lab-accent); }
+
+.gravity-metrics { flex-wrap: wrap; margin-top: 12px; }
+.gravity-metrics > div { flex: 1; }
+.gravity-metrics b { display: block; white-space: nowrap; }
+.gravity-metrics small { display: block; color: var(--lab-muted); font-size: .78rem; white-space: nowrap; }
+.gravity-run-note { margin: 10px 0 0; color: var(--lab-muted); font-size: .85rem; line-height: 1.7; }
+
+@media (max-width: 560px) {
+  .gravity-stage-top { flex-direction: column; gap: 2px; font-size: .7rem; }
+  .gravity-readout-group { justify-items: start; }
+  .gravity-metrics { flex-direction: row; }
+}

@@ -329,19 +329,23 @@ type TimelineBarProps = {
   time: number
   // A looping timeline never shows「重播」.
   looping?: boolean
+  // What the time is measured in; seconds unless given.
+  unit?: ReactNode
+  // Leaves out the time next to the slider.
+  hideTime?: boolean
   onToggle: () => void
   onRewind: () => void
   onSeek: (position: number) => void
 }
 
-export function TimelineBar({ position, length, playing, time, looping = false, onToggle, onRewind, onSeek }: TimelineBarProps) {
+export function TimelineBar({ position, length, playing, time, looping = false, unit = 's', hideTime = false, onToggle, onRewind, onSeek }: TimelineBarProps) {
   const finished = !looping && position >= length
   return (
     <div className="lab-timeline">
       <button onClick={onToggle}>{playing ? '暫停' : finished ? '重播' : '播放'}</button>
       <button className="lab-secondary" onClick={onRewind}>回到起點</button>
       <input type="range" aria-label="時間軸" min={0} max={1} step={0.001} value={length > 0 ? position / length : 0} onChange={(event) => onSeek(Number(event.target.value) * length)} />
-      <span className="lab-time"><MathText tex="t" /> = {time.toFixed(2)} s</span>
+      {!hideTime && <span className="lab-time"><MathText tex="t" /> = {time.toFixed(2)} {unit}</span>}
     </div>
   )
 }

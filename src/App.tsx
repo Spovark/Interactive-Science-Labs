@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import './App.css'
 import FourierWaveLab from './FourierWaveLab'
+import GravityLab from './GravityLab'
+import { GravityArt, GravityIcon } from './GravityPreview'
 import HeroArt from './HeroArt'
 import MomentumLab from './MomentumLab'
 import { CollisionArt, MomentumCartIcon } from './MomentumPreview'
@@ -12,6 +14,7 @@ const basePath = import.meta.env.BASE_URL
 const labPath = `${basePath}fourier-wave-lab`
 const momentumLabPath = `${basePath}momentum-energy-lab`
 const verticalCircleLabPath = `${basePath}vertical-circle-lab`
+const gravityLabPath = `${basePath}gravity-orbit-lab`
 
 const LABS = [
   {
@@ -38,6 +41,14 @@ const LABS = [
     Icon: VerticalCircleIcon,
     Art: VerticalCircleArt,
   },
+  {
+    path: gravityLabPath,
+    tag: '力學',
+    title: '萬有引力力學能守恆',
+    text: '調整兩個星體的質量和初速率，觀察橢圓、拋物線和雙曲線軌道上，動能和重力位能如何轉換。',
+    Icon: GravityIcon,
+    Art: GravityArt,
+  },
 ]
 
 function App() {
@@ -58,6 +69,10 @@ function App() {
 
   if (currentPath === verticalCircleLabPath) {
     return <VerticalCircleLab />
+  }
+
+  if (currentPath === gravityLabPath) {
+    return <GravityLab />
   }
 
   return (
