@@ -1,14 +1,17 @@
 import { useId, useMemo, type ReactNode } from 'react'
 import { clamp, formatTick, formatValue, linearScale, niceTicks, tracePath } from './chartUtils'
 import { useElementWidth } from './labHooks'
-import { ChartFrame, Legend, LegendItem, NumberField, Slider, Sym, TimeChart, type ChartMargin, type TimeSeries } from './LabShared'
+import { ChartFrame, Legend, LegendItem, NumberField, Slider, Switch, Sym, TimeChart, type ChartMargin, type TimeSeries } from './LabShared'
 import MathText from './MathText'
-import { TIME_LIMIT, type MotionFrame, type MotionRun } from './verticalCirclePhysics'
+import { GRAVITY, TIME_LIMIT, type MotionFrame, type MotionRun } from './verticalCirclePhysics'
+import { forceVectors } from './verticalCircleView'
 import type { SceneKind, ThresholdRow } from './verticalCircleText'
 
 export type CircleHelpTopic = 'ropeStage' | 'strength' | 'trackHeight' | 'trackBottom' | 'trackOutside' | 'trackHalf' | 'observer' | 'vectors' | 'energy' | 'resistance' | 'ropeForce' | 'trackForce' | 'outsideForce'
 export type OpenHelp = (topic: CircleHelpTopic) => void
 export type SpeedUnit = 'si' | 'ratio'
+// The switch that shows the advanced settings is shared by the two scenes.
+export type AdvancedProps = { advanced: boolean; onAdvancedChange: (advanced: boolean) => void }
 
 export const COLOR_KINETIC = 'var(--circle-kinetic)'
 export const COLOR_POTENTIAL = 'var(--circle-potential)'
@@ -51,30 +54,48 @@ type SpeedControlProps = {
   onChange: (speed: number) => void
 }
 
-// Speed in m/s or in multiples of √(gR); the other unit is always shown underneath.
+// Speed in m/s, or as the k of v = √(k·gR), which compares directly with √(2gR) and √(5gR); the other form is always
+// shown underneath. As k, the slider is linear in the kinetic energy.
 export function SpeedControl({ label, speed, unitSpeed, min, max, step, unit, onUnitChange, onChange }: SpeedControlProps) {
   const id = useId()
   const inRatio = unit === 'ratio'
-  const scale = inRatio ? unitSpeed : 1
-  const ratio = speed / unitSpeed
+  const shown = (value: number) => (inRatio ? (value / unitSpeed) ** 2 : value)
+  const fromShown = (value: number) => (inRatio ? Math.sqrt(Math.max(0, value)) * unitSpeed : value)
+  // Speeds that stay under √(3gR), on the outside of the track, need a finer k.
+  const fine = (max / unitSpeed) ** 2 < 3
+  const shownStep = inRatio ? (fine ? 0.001 : 0.01) : step
+  // As k the ends of the range are rounded inward to whole steps, so the slider only gives round values of k.
+  const lowest = inRatio ? Math.ceil(shown(min) / shownStep - 1e-9) * shownStep : min
+  const highest = inRatio ? Math.floor(shown(max) / shownStep + 1e-9) * shownStep : max
+  const field = <NumberField key={unit} value={shown(speed)} min={lowest} max={highest} step={shownStep} digits={inRatio && fine ? 3 : 2} label={inRatio ? '輸入根號裡 g R 的倍數' : '輸入速率'} onChange={(value) => onChange(fromShown(value))} />
   return (
     <div className="lab-control">
       <div className="lab-control-head">
         <label htmlFor={id}>{label}</label>
-        <span className="lab-unit-input">
-          <NumberField key={unit} value={speed / scale} min={min / scale} max={max / scale} step={inRatio ? 0.01 : step} digits={inRatio ? 3 : 2} label="輸入速率" onChange={(value) => onChange(value * scale)} />
-          {inRatio ? <MathText tex="\sqrt{gR}" /> : 'm/s'}
-        </span>
+        {inRatio
+          ? <span className="lab-unit-input circle-root"><MathText tex="\surd" /><span className="circle-root-body">{field}<MathText tex="gR" /></span></span>
+          : <span className="lab-unit-input">{field}m/s</span>}
       </div>
-      <input id={id} type="range" min={min / scale} max={max / scale} step={inRatio ? 0.01 : step} value={speed / scale} onChange={(event) => onChange(Number(event.target.value) * scale)} />
+      <input id={id} type="range" min={lowest} max={highest} step={shownStep} value={shown(speed)} onChange={(event) => onChange(fromShown(Number(event.target.value)))} />
       <div className="circle-speed-foot">
-        <span>{inRatio ? `= ${formatValue(speed, 2)} m/s` : <MathText tex={`= ${ratio.toFixed(2)}\\sqrt{gR}`} />}</span>
-        <span className="circle-unit-switch" role="group" aria-label="速率的單位">
+        <span>{inRatio ? `= ${formatValue(speed, 2)} m/s` : <MathText tex={`= \\sqrt{${((speed / unitSpeed) ** 2).toFixed(2)}\\,gR}`} />}</span>
+        <span className="circle-unit-switch" role="group" aria-label="速率的寫法">
           <button aria-pressed={!inRatio} onClick={() => onUnitChange('si')}>m/s</button>
-          <button aria-pressed={inRatio} onClick={() => onUnitChange('ratio')} aria-label="根號 g R 的倍數"><MathText tex="\sqrt{gR}" /></button>
+          <button aria-pressed={inRatio} onClick={() => onUnitChange('ratio')} aria-label="根號裡 g R 的倍數"><MathText tex="\sqrt{gR}" /></button>
         </span>
       </div>
     </div>
+  )
+}
+
+// Settings that stay hidden until the switch is on. Hiding them changes nothing about the motion, so the switch
+// names the ones that are in effect while they are out of sight.
+export function AdvancedSettings({ open, onChange, active, children }: { open: boolean; onChange: (open: boolean) => void; active: string[]; children: ReactNode }) {
+  return (
+    <>
+      <Switch label="進階設定" hint={!open && active.length > 0 ? `已設定：${active.join('、')}` : undefined} checked={open} onChange={onChange} />
+      {open && children}
+    </>
   )
 }
 
@@ -117,6 +138,126 @@ type FlightTrailProps = {
 }
 
 // The path the ball has flown since the rope went slack or the ball left the track.
+// Seconds of motion over which the flash at the moment the ball leaves the circle fades out.
+const LEAVE_FLASH_TIME = 0.6
+
+// Height at the top of the animation covered by the readouts.
+const READOUT_ROOM = 50
+
+// The height at which all of the kinetic energy has become potential energy. When that is above or below what the
+// animation shows, a note at that edge gives the height instead, so the line never just disappears.
+export function EnergyLine({ y, width, height, level }: { y: number; width: number; height: number; level: number }) {
+  const name = <>動能全轉位能之高度（<Sym>K</Sym> = 0, <Sym>U</Sym> = max）</>
+  if (y > READOUT_ROOM && y < height) {
+    return (
+      <g>
+        <line x1={0} x2={width} y1={y} y2={y} stroke={COLOR_TOTAL} strokeDasharray="6 5" strokeWidth={1.5} />
+        <text x={width - 8} y={y - 6} textAnchor="end" fontSize="11" fill={COLOR_TOTAL}>{name}</text>
+      </g>
+    )
+  }
+  const above = y <= READOUT_ROOM
+  return <text x={width - 8} y={above ? READOUT_ROOM + ENERGY_NOTE_DROP : height - 8} textAnchor="end" fontSize="11" fill={COLOR_TOTAL}>{above ? '↑' : '↓'} {name}在畫面{above ? '上' : '下'}方，<Sym>h</Sym> = {formatValue(level, 2)} m</text>
+}
+
+type Box = { left: number; right: number; top: number; bottom: number }
+
+// Width in pixels of the name written at the right end of the energy line, and of the note that replaces it.
+const ENERGY_LABEL_WIDTH = 224
+const ENERGY_NOTE_WIDTH = 330
+// Pixels from the readouts down to the baseline of that note.
+const ENERGY_NOTE_DROP = 16
+const LEAVE_LABEL_HEIGHT = 16
+// Pixels between the samples that stand for an arrow or a line when looking for overlaps.
+const SEGMENT_SAMPLE = 6
+
+function overlap(a: Box, b: Box) {
+  return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+}
+
+// A line as a row of small boxes, so a slanted arrow does not block its whole bounding box.
+function segmentBoxes(x1: number, y1: number, x2: number, y2: number, pad: number): Box[] {
+  const count = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / SEGMENT_SAMPLE))
+  return Array.from({ length: count + 1 }, (_, index) => {
+    const x = x1 + ((x2 - x1) * index) / count
+    const y = y1 + ((y2 - y1) * index) / count
+    return { left: x - pad, right: x + pad, top: y - pad, bottom: y + pad }
+  })
+}
+
+// Centre of a label of the given size next to `anchor`: the first of eight places around it that lies inside the
+// animation and covers none of the obstacles, or else the place that covers the least.
+function placeLabel(anchor: { x: number; y: number }, width: number, height: number, bounds: { width: number; height: number }, obstacles: Box[]) {
+  const side = width / 2 + 14
+  const offsets = [[0, -20], [side, 0], [-side, 0], [0, 22], [side, -18], [-side, -18], [side, 18], [-side, 18]]
+  let best = { x: anchor.x, y: anchor.y - 20 }
+  let bestCost = Infinity
+  for (const [dx, dy] of offsets) {
+    const x = anchor.x + dx
+    const y = anchor.y + dy
+    const box = { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 }
+    const inside = overlap(box, { left: 0, right: bounds.width, top: 0, bottom: bounds.height })
+    // Any part outside the animation counts far more than covering something.
+    const cost = obstacles.reduce((sum, obstacle) => sum + overlap(box, obstacle), 0) + 10 * (width * height - inside)
+    if (cost < bestCost) {
+      best = { x, y }
+      bestCost = cost
+    }
+    if (cost === 0) break
+  }
+  return best
+}
+
+type LeaveFlashProps = FlightTrailProps & {
+  label: string
+  width: number
+  height: number
+  mass: number
+  forceScale: number
+  velocityScale: number
+  // Which end of the h = 0 line carries its label.
+  groundLabel: 'left' | 'right'
+  // The fixed end of the rope or rod, with the rope drawn from it to the ball.
+  pivot?: { x: number; y: number }
+}
+
+// Marks where the rope went slack or snapped, or the ball left the track: a ring that spreads and fades,
+// and a label that stays while the ball flies. Driven by the motion's time, so it also works when scrubbing.
+// The label is put where it covers neither the other labels nor the arrows drawn at that moment.
+export function LeaveFlash({ run, time, place, label, width, height, mass, forceScale, velocityScale, groundLabel, pivot }: LeaveFlashProps) {
+  if (run.outcome === 'launch' || run.leaveTime === null || time < run.leaveTime) return null
+  const leaveFrame = run.frameAt(run.leaveTime)
+  const point = place(leaveFrame)
+  const progress = Math.min(1, (time - run.leaveTime) / LEAVE_FLASH_TIME)
+  const levelY = (level: number) => place({ ...leaveFrame, x: 0, y: level }).y
+  const energyY = levelY((leaveFrame.kinetic + leaveFrame.potential) / (mass * GRAVITY))
+  const groundY = levelY(0)
+  const forces = forceVectors(leaveFrame, mass)
+  const arrow = (vector: { x: number; y: number }, scale: number) => segmentBoxes(point.x, point.y, point.x + vector.x * scale, point.y - vector.y * scale, 8)
+  const obstacles: Box[] = [
+    { left: 0, right: width, top: 0, bottom: READOUT_ROOM },
+    { left: point.x - 12, right: point.x + 12, top: point.y - 12, bottom: point.y + 12 },
+    ...(energyY > READOUT_ROOM
+      ? [{ left: 0, right: width, top: energyY - 3, bottom: energyY + 3 }, { left: width - ENERGY_LABEL_WIDTH, right: width, top: energyY - 20, bottom: energyY + 3 }]
+      : [{ left: width - ENERGY_NOTE_WIDTH, right: width, top: READOUT_ROOM, bottom: READOUT_ROOM + ENERGY_NOTE_DROP + 6 }]),
+    { left: 0, right: width, top: groundY - 3, bottom: groundY + 3 },
+    groundLabel === 'left' ? { left: 0, right: 48, top: groundY - 20, bottom: groundY + 3 } : { left: width - 48, right: width, top: groundY - 20, bottom: groundY + 3 },
+    ...arrow(forces.constraint, forceScale),
+    ...arrow(forces.weight, forceScale),
+    ...arrow({ x: leaveFrame.vx, y: leaveFrame.vy }, velocityScale),
+    ...(pivot ? segmentBoxes(pivot.x, pivot.y, point.x, point.y, 6) : []),
+  ]
+  const centre = placeLabel(point, label.length * 12 + 6, LEAVE_LABEL_HEIGHT, { width, height }, obstacles)
+  return (
+    <g className="circle-leave-flash" pointerEvents="none">
+      {progress < 1 && <circle cx={point.x} cy={point.y} r={10 + 26 * progress} fill="none" stroke={COLOR_FORCE} strokeWidth={4 * (1 - progress) + 1} strokeOpacity={1 - progress} />}
+      {progress < 1 && <circle cx={point.x} cy={point.y} r={9} fill={COLOR_FORCE} fillOpacity={0.6 * (1 - progress)} />}
+      <circle cx={point.x} cy={point.y} r={4} fill="none" stroke={COLOR_FORCE} strokeWidth={2} />
+      <text x={centre.x} y={centre.y + 4} textAnchor="middle" fontSize="12" fontWeight={700} fill={COLOR_FORCE} stroke="var(--lab-surface)" strokeWidth={3} paintOrder="stroke">{label}</text>
+    </g>
+  )
+}
+
 export function FlightTrail({ run, time, place }: FlightTrailProps) {
   if (run.leaveTime === null || time <= run.leaveTime) return null
   const start = run.leaveTime
@@ -275,13 +416,15 @@ export function RunNote({ run, scene }: { run: MotionRun; scene: SceneKind }) {
   const passes = run.resistance > 0 && run.topPasses > 0 ? `小球通過最高點 ${run.topPasses} 次後，` : ''
   let note: ReactNode = null
   if (run.outcome === 'snap') {
+    const link = scene === 'rod' ? '輕桿' : '繩子'
+    const force = scene === 'rod' ? '作用力' : '張力'
     const atBottom = run.leaveAngle !== null && Math.abs(run.leaveAngle) < 1e-6
     if (run.leaveTime === 0) {
       note = atBottom
-        ? '小球一出發，需要的張力就超過斷裂強度，繩子斷裂，小球改作平拋運動，模擬到小球離開畫面為止。'
-        : '小球一出發，需要的張力就超過斷裂強度，繩子斷裂，小球沿著切線方向飛出，改作拋體運動，模擬到小球離開畫面為止。'
+        ? `小球一出發，需要的${force}就超過斷裂強度，${link}斷裂，小球改作平拋運動，模擬到小球離開畫面為止。`
+        : `小球一出發，需要的${force}就超過斷裂強度，${link}斷裂，小球沿著切線方向飛出，改作拋體運動，模擬到小球離開畫面為止。`
     } else if (run.leaveAngle !== null) {
-      note = <>張力在 <AngleTex angle={run.leaveAngle} /> 時超過斷裂強度，繩子斷裂，小球沿著當時的切線方向飛出，改作拋體運動，模擬到小球離開畫面為止。</>
+      note = <>{force}在 <AngleTex angle={run.leaveAngle} /> 時超過斷裂強度，{link}斷裂，小球沿著當時的切線方向飛出，改作拋體運動，模擬到小球離開畫面為止。</>
     }
   } else if (run.outcome === 'leave' && run.leaveAngle !== null) {
     if (scene === 'rope') {

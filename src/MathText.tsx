@@ -7,7 +7,7 @@ function renderMath(tex: string, display: boolean) {
   const key = `${display ? 'display' : 'inline'}:${tex}`
   let html = renderedMath.get(key)
   if (html === undefined) {
-    html = katex.renderToString(tex, { displayMode: display })
+    html = katex.renderToString(tex, { displayMode: display, throwOnError: false })
     renderedMath.set(key, html)
   }
   return html

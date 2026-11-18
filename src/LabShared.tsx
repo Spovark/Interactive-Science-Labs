@@ -92,6 +92,8 @@ type SliderProps = {
   step: number
   unit?: string
   digits?: number
+  // Shown instead of the number and its unit, for a slider position that is not a number, such as "no limit".
+  valueText?: string
   // Shown right after the label, for example a help button.
   extra?: ReactNode
   // Replaces the read-only value with a number field labelled for screen readers.
@@ -102,7 +104,7 @@ type SliderProps = {
   onChange: (value: number) => void
 }
 
-export function Slider({ label, value, min, max, step, unit, digits = 1, extra, inputLabel, integer, inputClassName, onChange }: SliderProps) {
+export function Slider({ label, value, min, max, step, unit, digits = 1, valueText, extra, inputLabel, integer, inputClassName, onChange }: SliderProps) {
   const id = useId()
   return (
     <div className="lab-control">
@@ -110,9 +112,20 @@ export function Slider({ label, value, min, max, step, unit, digits = 1, extra, 
         <span className="lab-label-group"><label htmlFor={id}>{label}</label>{extra}</span>
         {inputLabel
           ? <span className="lab-unit-input"><NumberField value={value} min={min} max={max} step={step} digits={digits} label={inputLabel} integer={integer} className={inputClassName} onChange={onChange} />{unit}</span>
-          : <span className="lab-slider-value">{formatValue(value, digits)}{unit ? ` ${unit}` : ''}</span>}
+          : <span className="lab-slider-value">{valueText ?? `${formatValue(value, digits)}${unit ? ` ${unit}` : ''}`}</span>}
       </div>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={valueText} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  )
+}
+
+// A row with a name and an on/off switch.
+export function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const id = useId()
+  return (
+    <div className="lab-switch-row">
+      <label htmlFor={id}>{label}{hint && <span className="lab-switch-hint">{hint}</span>}</label>
+      <input id={id} className="lab-switch" type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
     </div>
   )
 }
@@ -178,20 +191,26 @@ type VectorArrowProps = {
   label?: ReactNode
   // Moves the label sideways (in pixels, to the left of the arrow's direction when positive).
   labelShift?: number
+  // Pixels the label sits beyond the tip, 11 by default; negative puts it beside the arrow instead.
+  labelAhead?: number
   // Starts the arrow this many pixels from (x, y), for example at the edge of a ball.
   gap?: number
   // A dashed shaft and an outlined head, for quantities that are not forces acting on the object.
   dash?: string
+  // An open head, two strokes instead of a filled triangle, for quantities that are not forces at all, such as velocity.
+  open?: boolean
 }
 
 // An arrow in any direction, in SVG pixels.
-export function VectorArrow({ x, y, dx, dy, color, width = 2.5, label, labelShift = 0, gap = 0, dash }: VectorArrowProps) {
+export function VectorArrow({ x, y, dx, dy, color, width = 2.5, label, labelShift = 0, labelAhead = 11, gap = 0, dash, open = false }: VectorArrowProps) {
   const length = Math.hypot(dx, dy)
   if (length < 3) return null
   const ux = dx / length
   const uy = dy / length
-  const head = Math.min(length, 6 + width * 1.6)
-  const halfHead = 2.5 + width * 0.8
+  // A short arrow keeps its shape: below twice the head's length the whole arrow, head included, shrinks with it.
+  const shrink = Math.min(1, length / (2 * (6 + width * 1.6)))
+  const head = (6 + width * 1.6) * shrink
+  const halfHead = (2.5 + width * 0.8) * shrink
   const tailX = x + ux * gap
   const tailY = y + uy * gap
   const tipX = tailX + dx
@@ -200,9 +219,13 @@ export function VectorArrow({ x, y, dx, dy, color, width = 2.5, label, labelShif
   const neckY = tipY - uy * head
   return (
     <g>
-      {length > head && <line x1={tailX} y1={tailY} x2={neckX} y2={neckY} stroke={color} strokeWidth={width} strokeDasharray={dash} />}
-      <path d={`M${tipX} ${tipY}L${neckX - uy * halfHead} ${neckY + ux * halfHead}L${neckX + uy * halfHead} ${neckY - ux * halfHead}Z`} fill={dash ? 'none' : color} stroke={dash ? color : undefined} strokeWidth={dash ? 1.4 : undefined} strokeLinejoin="round" />
-      {label && <text x={tipX + ux * 11 + uy * labelShift} y={tipY + uy * 11 - ux * labelShift + 4} textAnchor="middle" fontSize="12" fill={color}>{label}</text>}
+      {open
+        ? <path d={`M${tailX} ${tailY}L${tipX} ${tipY}M${neckX - uy * halfHead} ${neckY + ux * halfHead}L${tipX} ${tipY}L${neckX + uy * halfHead} ${neckY - ux * halfHead}`} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+        : <>
+          {length > head && <line x1={tailX} y1={tailY} x2={neckX} y2={neckY} stroke={color} strokeWidth={width} strokeDasharray={dash} />}
+          <path d={`M${tipX} ${tipY}L${neckX - uy * halfHead} ${neckY + ux * halfHead}L${neckX + uy * halfHead} ${neckY - ux * halfHead}Z`} fill={dash ? 'none' : color} stroke={dash ? color : undefined} strokeWidth={dash ? 1.4 : undefined} strokeLinejoin="round" />
+        </>}
+      {label && <text x={tipX + ux * labelAhead + uy * labelShift} y={tipY + uy * labelAhead - ux * labelShift + 4} textAnchor="middle" fontSize="12" fill={color}>{label}</text>}
     </g>
   )
 }

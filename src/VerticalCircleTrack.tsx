@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import MathText from './MathText'
 import { clamp, formatValue, snap } from './chartUtils'
-import { horizontalDrag, pointerDrag, usePlayback } from './labHooks'
+import { horizontalDrag, pointerDrag, usePanelFit, usePlayback } from './labHooks'
 import { ChartHeading, Legend, LegendItem, Segmented, Slider, Sym, TimelineBar } from './LabShared'
-import { COLOR_BALL, COLOR_FORCE, COLOR_POTENTIAL, COLOR_TOTAL, DEFAULT_PLAYBACK_RATE, EnergyChart, EnergyReadout, FlightTrail, ForceChart, MotionThresholds, ResistanceSlider, RunNote, SpeedControl, type CircleHelpTopic, type OpenHelp, type SpeedUnit } from './VerticalCircleShared'
+import { COLOR_BALL, COLOR_FORCE, COLOR_POTENTIAL, DEFAULT_PLAYBACK_RATE, AdvancedSettings, EnergyChart, EnergyLine, EnergyReadout, FlightTrail, ForceChart, LeaveFlash, MotionThresholds, ResistanceSlider, RunNote, SpeedControl, type CircleHelpTopic, type AdvancedProps, type OpenHelp, type SpeedUnit } from './VerticalCircleShared'
 import { ForceDiagram, StageCard, StageToolbar, VectorLegend } from './VerticalCircleStage'
 import { EXIT_LENGTH, FLOOR_LENGTH, GRAVITY, RAMP_RADIUS, RAMP_TOP, solveTrack, TRACK_RADIUS, type MotionFrame, type MotionRun, type TrackKind, type TrackStart } from './verticalCirclePhysics'
 import { activeThreshold, chipLabel, thresholdRows, type SceneKind } from './verticalCircleText'
-import { forceScaleFor, largestForce, useStageCamera, useStageOptions, type StageOptions, type ViewBox } from './verticalCircleView'
+import { forceScaleFor, MAX_MASS, useStageCamera, useStageOptions, type StageOptions, type ViewBox } from './verticalCircleView'
 
 type TrackSettings = {
   kind: TrackKind
@@ -23,7 +23,7 @@ type TrackSettings = {
 
 const HEIGHT_RANGE = { min: 0.5, max: 4, step: 0.1 }
 const RADIUS_RANGE = { min: 0.5, max: 1.5, step: 0.1 }
-const MASS_RANGE = { min: 0.5, max: 5, step: 0.1 }
+const MASS_RANGE = { min: 0.5, max: MAX_MASS, step: 0.1 }
 const BOTTOM_SPEED_RANGE = { min: 1, max: 12, step: 0.1 }
 // The landing point of a ball thrown from the top stays on screen up to 9 m/s.
 const HALF_SPEED_RANGE = { min: 1, max: 9, step: 0.1 }
@@ -34,29 +34,24 @@ const START_OPTIONS: { value: TrackStart; label: string }[] = [{ value: 'height'
 // The space under h = 0 leaves room for the weight arrow of a ball at the lowest point.
 type Layout = 'height' | 'bottom' | 'outside' | 'half'
 
-// Sized for R = 1 m and widened for a larger circle.
+// Sized for R = 1 m and widened for a larger circle. The space under h = 0 is the room for the weight arrow of the
+// heaviest ball; the wider a view is, the smaller it is drawn and the more metres that room takes.
 function viewFor(layout: Layout, radius: number): ViewBox {
   const top = Math.max(3.2, 2 * radius + 0.6)
   switch (layout) {
-    case 'height': return { left: -4.6, right: EXIT_LENGTH + 0.2, top: 5.1, bottom: -0.7 }
-    case 'bottom': return { left: -Math.max(1.75, radius + 0.6), right: Math.max(1.75, radius + 0.6), top, bottom: -0.7 }
-    case 'outside': return { left: -Math.max(1.6, radius + 0.4), right: 2.6, top: Math.max(2.4, radius + 1.2), bottom: -0.5 }
-    case 'half': return { left: -FLOOR_LENGTH - 0.2, right: Math.max(1.6, radius + 0.6), top, bottom: -0.7 }
+    case 'height': return { left: -4.6, right: EXIT_LENGTH + 0.2, top: 5.1, bottom: -1.45 }
+    case 'bottom': return { left: -Math.max(1.75, radius + 0.6), right: Math.max(1.75, radius + 0.6), top, bottom: -1.1 }
+    case 'outside': return { left: -Math.max(1.6, radius + 0.4), right: 2.6, top: Math.max(2.4, radius + 1.2), bottom: -0.9 }
+    case 'half': return { left: -FLOOR_LENGTH - 0.2, right: Math.max(1.6, radius + 0.6), top, bottom: -1.2 }
   }
 }
-const STAGE_MAX_HEIGHT = 380
+const STAGE_MAX_HEIGHT = 420
 const BALL_RADIUS = 9
 // The track surface is drawn this far from the path of the ball's centre.
 const SURFACE_GAP = BALL_RADIUS + 1
 const VELOCITY_LENGTH = 0.12
 // Pixels the velocity arrow is moved off the tangent, away from the track surface.
 const VELOCITY_SHIFT = 5
-// Longest force arrow as a fraction of the track radius.
-const FORCE_LENGTH = 1.1
-// On the outside of the circle the weight is the largest force, so a shorter scale keeps it above the ground.
-const OUTSIDE_FORCE_LENGTH = 0.5
-// The readouts cover the top of the animation, so the line is left out when it would run under them.
-const ENERGY_LABEL_ROOM = 50
 const RAMP_SAMPLES = 60
 const DEGREES = 180 / Math.PI
 
@@ -101,12 +96,11 @@ function TrackStage({ run, frame, time, settings, options, editable, onChange }:
   const layout = layoutOf(settings)
   const { kind, mass, radius } = settings
   const { stageRef, width, height, scale, following, roomBelow, toX, toY, toWorld } = useStageCamera(viewFor(layout, radius), frame, options, STAGE_MAX_HEIGHT)
-  const largest = useMemo(() => largestForce(run, mass), [run, mass])
   const groundY = toY(0)
   const radiusPixels = radius * scale
   const place = (state: MotionFrame) => ({ x: toX(state.x), y: toY(state.y) })
   const { x: ballX, y: ballY } = place(frame)
-  const forceScale = forceScaleFor((layout === 'outside' ? OUTSIDE_FORCE_LENGTH : FORCE_LENGTH) * radiusPixels, roomBelow, largest, mass)
+  const forceScale = forceScaleFor(roomBelow)
   const velocityScale = VELOCITY_LENGTH * scale
   const energyY = toY((frame.kinetic + frame.potential) / (mass * GRAVITY))
   // On the outside of the circle the surface lies toward the centre, so the arrow moves the other way.
@@ -193,16 +187,12 @@ function TrackStage({ run, frame, time, settings, options, editable, onChange }:
         {scenery}
         <line x1={0} x2={width} y1={groundY} y2={groundY} stroke="var(--lab-axis)" strokeDasharray="4 4" />
         <text x={width - 8} y={groundY - 6} textAnchor="end" fontSize="11" fill="var(--lab-muted)"><Sym>h</Sym> = 0</text>
-        {energyY > ENERGY_LABEL_ROOM && (
-          <g>
-            <line x1={0} x2={width} y1={energyY} y2={energyY} stroke={COLOR_TOTAL} strokeDasharray="6 5" strokeWidth={1.5} />
-            <text x={width - 8} y={energyY - 6} textAnchor="end" fontSize="11" fill={COLOR_TOTAL}>動能全部轉成位能時的高度</text>
-          </g>
-        )}
+        <EnergyLine y={energyY} width={width} height={height} level={(frame.kinetic + frame.potential) / (mass * GRAVITY)} />
         <FlightTrail run={run} time={time} place={place} />
+        <LeaveFlash run={run} time={time} place={place} label="離開軌道" width={width} height={height} mass={mass} forceScale={forceScale} velocityScale={velocityScale} groundLabel="right" />
         {frame.y > 0.02 && <line x1={ballX} x2={ballX} y1={ballY} y2={groundY} stroke={COLOR_POTENTIAL} strokeDasharray="3 3" strokeWidth={1.5} />}
         <circle className="circle-ball" cx={ballX} cy={ballY} r={BALL_RADIUS} fill={COLOR_BALL} stroke={COLOR_BALL} />
-        <ForceDiagram frame={frame} x={ballX} y={ballY} ballRadius={BALL_RADIUS} mass={mass} forceScale={forceScale} velocityScale={velocityScale} forceSymbol="N" options={options} velocityShift={velocityShift} />
+        <ForceDiagram frame={frame} x={ballX} y={ballY} ballRadius={BALL_RADIUS} mass={mass} forceScale={forceScale} velocityScale={velocityScale} forceSymbol="N" options={options} velocityShift={velocityShift} headToTail />
         {editable && !following && layout === 'height' && (
           <g className="lab-grab" {...pointerDrag((x, y) => onChange({ height: heightFrom(x, y) }))}>
             <circle cx={ballX} cy={ballY} r={BALL_RADIUS + 6} fill="none" stroke="var(--lab-text)" strokeDasharray="3 3" />
@@ -240,9 +230,10 @@ function ForceSummary({ run, settings }: { run: MotionRun; settings: TrackSettin
   return <p className="circle-force-values">最低點 <b>{formatValue(bottom)}</b> N，最高點 <b>{formatValue(top)}</b> N，相差 <b>{formatValue(bottom - top)}</b> N，正好是 <MathText tex={`6mg = ${formatValue(6 * weight)}\\ \\text{N}`} /></p>
 }
 
-function VerticalCircleTrack({ active, onHelp }: { active: boolean; onHelp: OpenHelp }) {
+function VerticalCircleTrack({ active, onHelp, advanced, onAdvancedChange }: { active: boolean; onHelp: OpenHelp } & AdvancedProps) {
   const [settings, setSettings] = useState<TrackSettings>(DEFAULT_SETTINGS)
   const [speedUnit, setSpeedUnit] = useState<SpeedUnit>('si')
+  const panelRef = usePanelFit<HTMLElement>(active)
   const [rate, setRate] = useState(DEFAULT_PLAYBACK_RATE)
   const [options, changeOptions] = useStageOptions()
   const run = useMemo(() => solveTrack({
@@ -295,19 +286,23 @@ function VerticalCircleTrack({ active, onHelp }: { active: boolean; onHelp: Open
 
   return (
     <>
-      <aside className="lab-panel">
+      <aside className="lab-panel" ref={panelRef}>
         <h2>軌道設定</h2>
         <Segmented label="軌道" options={KIND_OPTIONS} value={settings.kind} onChange={(kind) => update({ kind })} />
         {(settings.kind === 'inside' || settings.kind === 'tube') && <Segmented label="出發方式" options={START_OPTIONS} value={settings.start} onChange={(start) => update({ start })} />}
-        {layout === 'height' && <Slider label={<>釋放高度 <MathText tex="H" /></>} {...HEIGHT_RANGE} unit="m" digits={2} inputLabel="輸入釋放高度" value={settings.height} onChange={(height) => update({ height })} />}
-        {layout === 'bottom' && <SpeedControl label={<>最低點的速率 <MathText tex="v_0" /></>} speed={settings.bottomSpeed} unitSpeed={unitSpeed} {...BOTTOM_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(bottomSpeed) => update({ bottomSpeed })} />}
-        {layout === 'half' && <SpeedControl label={<>初速率 <MathText tex="v_0" /></>} speed={settings.halfSpeed} unitSpeed={unitSpeed} {...HALF_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(halfSpeed) => update({ halfSpeed })} />}
-        {layout === 'outside' && <SpeedControl label={<>最高點的速率 <MathText tex="v_0" /></>} speed={settings.topSpeed} unitSpeed={unitSpeed} {...TOP_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(topSpeed) => update({ topSpeed })} />}
+        <div className="circle-primary">
+          {layout === 'height' && <Slider label={<>釋放高度 <MathText tex="H" /></>} {...HEIGHT_RANGE} unit="m" digits={2} inputLabel="輸入釋放高度" value={settings.height} onChange={(height) => update({ height })} />}
+          {layout === 'bottom' && <SpeedControl label={<>最低點的速率 <MathText tex="v_0" /></>} speed={settings.bottomSpeed} unitSpeed={unitSpeed} {...BOTTOM_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(bottomSpeed) => update({ bottomSpeed })} />}
+          {layout === 'half' && <SpeedControl label={<>初速率 <MathText tex="v_0" /></>} speed={settings.halfSpeed} unitSpeed={unitSpeed} {...HALF_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(halfSpeed) => update({ halfSpeed })} />}
+          {layout === 'outside' && <SpeedControl label={<>最高點的速率 <MathText tex="v_0" /></>} speed={settings.topSpeed} unitSpeed={unitSpeed} {...TOP_SPEED_RANGE} unit={speedUnit} onUnitChange={setSpeedUnit} onChange={(topSpeed) => update({ topSpeed })} />}
+        </div>
         <Slider label={<>半徑 <MathText tex="R" /></>} {...RADIUS_RANGE} unit="m" value={settings.radius} onChange={changeRadius} />
         <Slider label={<>質量 <MathText tex="m" /></>} {...MASS_RANGE} unit="kg" value={settings.mass} onChange={(mass) => update({ mass })} />
-        <ResistanceSlider value={settings.resistance} onChange={(resistance) => update({ resistance })} onHelp={onHelp} />
-        <MotionThresholds title="運動情形（沒有阻力時）" rows={rows} active={activeThreshold(run, scene)} />
+        <AdvancedSettings open={advanced} onChange={onAdvancedChange} active={settings.resistance > 0 ? ['阻力'] : []}>
+          <ResistanceSlider value={settings.resistance} onChange={(resistance) => update({ resistance })} onHelp={onHelp} />
+        </AdvancedSettings>
         <button className="lab-secondary" onClick={reset}>重設</button>
+        <MotionThresholds title="運動情形（沒有阻力時）" rows={rows} active={activeThreshold(run, scene)} />
         <p className="lab-note">{NOTES[layout]}</p>
       </aside>
       <section className="lab-plots">
@@ -324,7 +319,7 @@ function VerticalCircleTrack({ active, onHelp }: { active: boolean; onHelp: Open
             <EnergyChart run={run} time={time} onSeek={seek} />
           </div>
           <div className="lab-chart">
-            <ChartHeading title="正向力" help={isOutside ? 'outsideForce' : 'trackForce'} onHelp={onHelp}><span className="lab-caption">{isOutside ? '單位：N，背離圓心為正' : '單位：N，指向圓心為正'}</span></ChartHeading>
+            <ChartHeading title="正向力" help={isOutside ? 'outsideForce' : 'trackForce'} onHelp={onHelp}><span className="lab-caption">{isOutside ? '單位：N，指離圓心為正' : '單位：N，指向圓心為正'}</span></ChartHeading>
             <Legend>
               <LegendItem color={COLOR_FORCE} kind="line">正向力</LegendItem>
               {run.forceContinuation.length > 1 && <LegendItem color={COLOR_FORCE} kind="dashed">需要軌道拉（做不到）</LegendItem>}

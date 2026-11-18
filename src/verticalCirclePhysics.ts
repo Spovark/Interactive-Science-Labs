@@ -20,7 +20,7 @@ const TRACE_POINTS = 4000
 const CONTINUATION_POINTS = 60
 const REST_DURATION = 1
 // A ball whose rope snaps falls this far below h = 0, out of the animation, before the run ends.
-const SNAP_FLOOR = -1
+const SNAP_FLOOR = -1.6
 // Lets settings typed as exact critical values (for example v₀ = √(5gR)) keep the ball on the circle despite rounding.
 const FORCE_TOLERANCE = 5e-4
 const POSITION_TOLERANCE = 1e-6
@@ -35,7 +35,7 @@ export type Outcome = 'swing' | 'loop' | 'leave' | 'launch' | 'exit' | 'rest' | 
 type Allows = 'toward' | 'away' | 'both'
 
 // `speed` is the speed at the lowest point and fixes the mechanical energy; the ball starts at `startAngle` (radians from
-// the lowest point, counterclockwise) with the speed that energy leaves it. The rope breaks once its tension would exceed `strength`.
+// the lowest point, counterclockwise) with the speed that energy leaves it. The rope or rod breaks once the force along it would exceed `strength`.
 export type RopeInput = { link: Link; radius: number; mass: number; speed: number; startAngle: number; resistance: number; strength: number }
 // From `time` on, the rope has breaking strength `strength`; set while the animation is paused part way.
 export type StrengthChange = { time: number; strength: number }
@@ -224,7 +224,8 @@ function buildLeg(scenario: Scenario, start: number, direction: 1 | -1, energy: 
   const speedSquaredAt = (position: number) => speedSquaredOnLeg(scenario, start, energy, position)
   const inwardAt = (position: number) => inwardForce(scenario, scenario.geometry(position), speedSquaredAt(position))
   const breaks = (position: number) => violates(scenario, inwardAt(position))
-  const snaps = (position: number) => scenario.breakForce !== null && inwardAt(position) > scenario.breakForce
+  // A rod snaps whether it is pulled or pushed too hard.
+  const snaps = (position: number) => scenario.breakForce !== null && Math.abs(inwardAt(position)) > scenario.breakForce
   const grid = [start]
   const speeds = [Math.sqrt(Math.max(0, speedSquaredAt(start)))]
   const times = [0]
@@ -672,8 +673,8 @@ function reachableAngle(link: Link, radius: number, speed: number, angle: number
 export function solveRope({ link, radius, mass, speed, startAngle, resistance, strength }: RopeInput, changes: StrengthChange[] = []): MotionRun {
   const angle = reachableAngle(link, radius, speed, startAngle)
   const startSpeed = Math.sqrt(Math.max(0, speed ** 2 - 2 * GRAVITY * radius * (1 - Math.cos(angle))))
-  if (link === 'rod') return simulate(circleScenario(radius, mass, startSpeed, resistance, 'both', null, angle * radius))
-  let run = simulate(circleScenario(radius, mass, startSpeed, resistance, 'toward', strength, angle * radius))
+  const allows: Allows = link === 'rope' ? 'toward' : 'both'
+  let run = simulate(circleScenario(radius, mass, startSpeed, resistance, allows, strength, angle * radius))
   // Each change restarts the motion from where the ball is at that moment, with the new breaking strength.
   for (const change of changes) {
     if (change.time <= 0 || change.time >= run.duration) continue
@@ -681,7 +682,7 @@ export function solveRope({ link, radius, mass, speed, startAngle, resistance, s
     if (!frame.attached) continue
     const angle = Math.atan2(frame.x, radius - frame.y)
     const direction = frame.vx * Math.cos(angle) + frame.vy * Math.sin(angle) < 0 ? -1 : 1
-    const next = simulate(circleScenario(radius, mass, frame.speed, resistance, 'toward', change.strength, angle * radius, direction))
+    const next = simulate(circleScenario(radius, mass, frame.speed, resistance, allows, change.strength, angle * radius, direction))
     run = joinRuns(run, next, change.time)
   }
   return run

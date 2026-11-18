@@ -10,7 +10,9 @@ const COLOR_APPARENT = 'var(--circle-apparent)'
 const RATE_OPTIONS = [0.1, 0.25, 0.5, 1].map((rate) => ({ value: rate, label: `${rate} 倍` }))
 const OBSERVER_OPTIONS: { value: Observer; label: string }[] = [{ value: 'ground', label: '地面（慣性坐標）' }, { value: 'ball', label: '小球（非慣性坐標）' }]
 const FORCE_WIDTH = 2.8
-const COMPONENT_WIDTH = 1.8
+// Components and arrows moved head to tail are as thick as the forces and told apart by a lighter colour, since short
+// arrows shrink and thickness alone would not show which is which.
+const COMPONENT_OPACITY = 0.65
 const APPARENT_DASH = '5 3'
 // Sideways offsets, in pixels, that keep arrows along the same radial line apart.
 const SUM_LANE = 7
@@ -124,8 +126,11 @@ function Decomposition({ origin, total, radial, tangential, color, dash, radialL
   return (
     <g>
       <path d={`M${corner(radial)}L${corner(total)}L${corner(tangential)}`} fill="none" stroke={color} strokeDasharray="3 3" strokeOpacity={0.8} />
-      <VectorArrow x={origin.x} y={origin.y} dx={radial.x} dy={radial.y} color={color} width={COMPONENT_WIDTH} dash={dash} label={radialLabel} />
-      <VectorArrow x={origin.x} y={origin.y} dx={tangential.x} dy={tangential.y} color={color} width={COMPONENT_WIDTH} dash={dash} />
+      <g opacity={COMPONENT_OPACITY}>
+        <VectorArrow x={origin.x} y={origin.y} dx={radial.x} dy={radial.y} color={color} width={FORCE_WIDTH} dash={dash} />
+        <VectorArrow x={origin.x} y={origin.y} dx={tangential.x} dy={tangential.y} color={color} width={FORCE_WIDTH} dash={dash} />
+      </g>
+      {radialLabel && <VectorArrow x={origin.x} y={origin.y} dx={radial.x} dy={radial.y} color="none" width={0} label={radialLabel} />}
     </g>
   )
 }
@@ -144,10 +149,12 @@ type ForceDiagramProps = {
   options: StageOptions
   // Moves the velocity arrow sideways, in pixels toward the centre of curvature, clear of the forces along the tangent.
   velocityShift: number
+  // With the radial sum shown, the tension or normal force is drawn only at the tip of the radial part of the weight.
+  headToTail?: boolean
 }
 
 // Every force arrow starts at the centre of the ball and uses the same scale, so lengths compare directly.
-export function ForceDiagram({ frame, x, y, ballRadius, mass, forceScale, velocityScale, forceSymbol, options, velocityShift }: ForceDiagramProps) {
+export function ForceDiagram({ frame, x, y, ballRadius, mass, forceScale, velocityScale, forceSymbol, options, velocityShift, headToTail = false }: ForceDiagramProps) {
   const forces = forceVectors(frame, mass)
   const pixels = (vector: Vector): Point => ({ x: vector.x * forceScale, y: -vector.y * forceScale })
   const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y })
@@ -167,30 +174,37 @@ export function ForceDiagram({ frame, x, y, ballRadius, mass, forceScale, veloci
   const centripetal = pixels(forces.centripetal)
   const fictitious = pixels(forces.fictitious)
   const fictitiousRadial = pixels(forces.fictitiousRadial)
-  // Head to tail: the constraint force, then the radial part of the weight. Their sum ends level with the tip of the
-  // centripetal arrow; for the observer on the ball the centrifugal force then leads back to the ball.
-  const constraintTip = add(origin, constraint)
-  const sumEnd = add(constraintTip, weightRadial)
-  const sumStart = lane(constraintTip, SUM_LANE)
-  const closingStart = lane(sumEnd, 2 * SUM_LANE)
-  const centripetalStart = lane(origin, -CENTRIPETAL_LANE)
+  // Head to tail: the radial part of the weight, then the constraint force moved to its tip. Their sum ends level with
+  // the tip of the centripetal arrow; for the observer on the ball the centrifugal force then leads back to the ball.
+  // `side` is the side of the radial line where the tangential component, and so the rectangle of the components, lies.
+  // The sum and the centripetal force are both drawn on the other side, side by side.
+  const tangential = pixels(forces.weightTangential)
+  const side = -inward.y * tangential.x + inward.x * tangential.y < 0 ? -1 : 1
+  const weightRadialTip = add(origin, weightRadial)
+  const sumEnd = add(weightRadialTip, constraint)
+  const sumStart = lane(weightRadialTip, -side * SUM_LANE)
+  const closingStart = lane(sumEnd, -side * 2 * SUM_LANE)
+  const centripetalStart = lane(origin, -side * (SUM_LANE + CENTRIPETAL_LANE))
   const connector = fromBall
-    ? [lane(sumEnd, SUM_LANE - CONNECTOR_OVERHANG), lane(sumEnd, 2 * SUM_LANE + CONNECTOR_OVERHANG)]
-    : [lane(sumEnd, -CENTRIPETAL_LANE - CONNECTOR_OVERHANG), lane(sumEnd, SUM_LANE + CONNECTOR_OVERHANG)]
+    ? [lane(sumEnd, -side * (SUM_LANE - CONNECTOR_OVERHANG)), lane(sumEnd, -side * (2 * SUM_LANE + CONNECTOR_OVERHANG))]
+    : [lane(sumEnd, -side * (SUM_LANE - CONNECTOR_OVERHANG)), lane(sumEnd, -side * (SUM_LANE + CENTRIPETAL_LANE + CONNECTOR_OVERHANG))]
+  const moved = headToTail && showSum
 
   return (
     <g>
-      {showComponents && <Decomposition origin={origin} total={weight} radial={weightRadial} tangential={pixels(forces.weightTangential)} color={COLOR_WEIGHT} />}
+      {showComponents && <Decomposition origin={origin} total={weight} radial={weightRadial} tangential={tangential} color={COLOR_WEIGHT} />}
       {showComponents && fromBall && <Decomposition origin={origin} total={fictitious} radial={fictitiousRadial} tangential={pixels(forces.fictitiousTangential)} color={COLOR_APPARENT} dash={APPARENT_DASH} radialLabel={<tspan fontSize="11">離心力</tspan>} />}
-      <VectorArrow x={x} y={y} dx={constraint.x} dy={constraint.y} color={COLOR_FORCE} width={FORCE_WIDTH} label={<Sym>{forceSymbol}</Sym>} labelShift={-10} />
-      <VectorArrow x={x} y={y} dx={weight.x} dy={weight.y} color={COLOR_WEIGHT} width={FORCE_WIDTH} label={<Sym>mg</Sym>} labelShift={12} />
+      {!moved && <VectorArrow x={x} y={y} dx={constraint.x} dy={constraint.y} color={COLOR_FORCE} width={FORCE_WIDTH} label={<Sym>{forceSymbol}</Sym>} labelShift={-10} />}
+      <VectorArrow x={x} y={y} dx={weight.x} dy={weight.y} color={COLOR_WEIGHT} width={FORCE_WIDTH} label={<Sym>mg</Sym>} labelShift={16} labelAhead={-6} />
       <VectorArrow x={x} y={y} dx={resistance.x} dy={resistance.y} color={COLOR_RESISTANCE} width={FORCE_WIDTH} label={<Sym>f</Sym>} labelShift={-10} />
       {fromBall && <VectorArrow x={x} y={y} dx={fictitious.x} dy={fictitious.y} color={COLOR_APPARENT} width={FORCE_WIDTH} dash={APPARENT_DASH} label={showComponents ? undefined : <tspan fontSize="11">假想力</tspan>} />}
-      {showSum && <VectorArrow x={sumStart.x} y={sumStart.y} dx={weightRadial.x} dy={weightRadial.y} color={COLOR_WEIGHT} width={COMPONENT_WIDTH} />}
-      {showSum && fromBall && <VectorArrow x={closingStart.x} y={closingStart.y} dx={fictitiousRadial.x} dy={fictitiousRadial.y} color={COLOR_APPARENT} width={COMPONENT_WIDTH} dash={APPARENT_DASH} />}
+      {showSum && !showComponents && <g opacity={COMPONENT_OPACITY}><VectorArrow x={x} y={y} dx={weightRadial.x} dy={weightRadial.y} color={COLOR_WEIGHT} width={FORCE_WIDTH} /></g>}
+      {moved && <VectorArrow x={sumStart.x} y={sumStart.y} dx={constraint.x} dy={constraint.y} color={COLOR_FORCE} width={FORCE_WIDTH} label={<Sym>{forceSymbol}</Sym>} labelShift={10 * side} />}
+      {showSum && !moved && <g opacity={COMPONENT_OPACITY}><VectorArrow x={sumStart.x} y={sumStart.y} dx={constraint.x} dy={constraint.y} color={COLOR_FORCE} width={FORCE_WIDTH} /></g>}
+      {showSum && fromBall && <g opacity={COMPONENT_OPACITY}><VectorArrow x={closingStart.x} y={closingStart.y} dx={fictitiousRadial.x} dy={fictitiousRadial.y} color={COLOR_APPARENT} width={FORCE_WIDTH} dash={APPARENT_DASH} /></g>}
       {showCentripetal && <VectorArrow x={centripetalStart.x} y={centripetalStart.y} dx={centripetal.x} dy={centripetal.y} color={COLOR_APPARENT} width={FORCE_WIDTH} dash={APPARENT_DASH} label={<><Sym>F</Sym><tspan fontSize="9" dy="3">c</tspan></>} labelShift={12} />}
       {showSum && (fromBall || showCentripetal) && <line x1={connector[0].x} y1={connector[0].y} x2={connector[1].x} y2={connector[1].y} stroke="var(--lab-muted)" strokeDasharray="2 2" />}
-      {!fromBall && <VectorArrow x={x + inward.x * velocityShift} y={y + inward.y * velocityShift} dx={frame.vx * velocityScale} dy={-frame.vy * velocityScale} color="var(--lab-text)" width={2} label={<Sym>v</Sym>} gap={ballRadius} />}
+      {!fromBall && <VectorArrow x={x + inward.x * velocityShift} y={y + inward.y * velocityShift} dx={frame.vx * velocityScale} dy={-frame.vy * velocityScale} color="var(--lab-text)" width={1.3} open label={<Sym>v</Sym>} gap={ballRadius} />}
     </g>
   )
 }

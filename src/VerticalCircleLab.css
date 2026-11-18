@@ -7,6 +7,9 @@
   --circle-resistance: #7a7183;
   --circle-apparent: #a16207;
   --circle-ball: #3b2f4a;
+  /* Neutral and close to the background, so the rope and the rod stay behind the arrows drawn along them. */
+  --circle-rope: #b9b3ac;
+  --circle-rod: #dad5cf;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,8 +22,23 @@
     --circle-resistance: #9b93a8;
     --circle-apparent: #e3b341;
     --circle-ball: #e4dff0;
+    --circle-rope: #6b6770;
+    --circle-rod: #47434f;
   }
 }
+
+/* The setting that decides the motion (the speed or the release height) in a box of its own, with everything that
+   belongs to it, so it stands apart from the sliders under it. */
+.circle-primary { margin: 0 -7px 16px; padding: 10px 7px; border: 1px solid var(--lab-border); border-radius: 10px; background: var(--lab-note-bg); }
+.circle-primary > :last-child { margin-bottom: 0; }
+.circle-primary .circle-unit-switch { background: var(--lab-surface); }
+
+/* The reset button sits above the table of cases. */
+.circle-page .lab-panel > .lab-secondary { margin-bottom: 14px; }
+
+/* Where the ball starts when it has been dragged off the lowest point, with the button that puts it back. */
+.circle-start-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 14px; color: var(--lab-muted); font-size: .88rem; }
+.circle-start-row .lab-secondary { margin: 0; padding: 4px 10px; font-size: .84rem; }
 
 /* Translucent, so the force arrows that start at its centre stay visible. */
 .circle-ball { fill-opacity: .3; stroke-width: 1.5; }
@@ -42,6 +60,11 @@
 .circle-scale-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; }
 .circle-scale { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .circle-scale i { display: block; box-sizing: border-box; height: 7px; border: solid var(--lab-text); border-width: 0 1.5px; background: linear-gradient(var(--lab-text), var(--lab-text)) center / 100% 1.5px no-repeat; }
+
+/* The speed written as √(k·gR): the number field sits under the bar of the root sign. */
+.circle-root { align-items: stretch; gap: 0; }
+.circle-root > span:first-child { display: flex; align-items: center; margin-right: -1px; color: var(--lab-text); }
+.circle-root-body { display: flex; align-items: baseline; gap: 3px; padding: 2px 2px 0 3px; border-top: 1px solid var(--lab-text); color: var(--lab-text); }
 
 .circle-speed-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--lab-muted); font-size: .8rem; }
 .circle-unit-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--lab-metric-bg); }

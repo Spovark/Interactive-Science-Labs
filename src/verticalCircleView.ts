@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useElementSize } from './labHooks'
-import { GRAVITY, type MotionFrame, type MotionRun } from './verticalCirclePhysics'
+import { GRAVITY, type MotionFrame } from './verticalCirclePhysics'
 
 export type Observer = 'ground' | 'ball'
 
@@ -27,8 +27,8 @@ const DEFAULT_OPTIONS: StageOptions = { observer: 'ground', enlarged: false, clo
 const CLOSE_UP_ZOOM = 2.5
 // Matches the min-height of the enlarged animation in VerticalCircleLab.css.
 const ENLARGED_MIN_HEIGHT = 220
-// Room kept under the weight arrow for its label.
-const WEIGHT_LABEL_ROOM = 18
+// Room kept under the tip of the weight arrow; its label is written beside it.
+const WEIGHT_LABEL_ROOM = 5
 const SCALE_BAR_PIXELS = 48
 const SCALE_STEPS = [1, 2, 5]
 
@@ -66,22 +66,15 @@ export function useStageCamera(box: ViewBox, ball: Vector, options: StageOptions
   }
 }
 
-export function largestForce(run: MotionRun, mass: number) {
-  let largest = Math.max(mass * GRAVITY, run.resistance)
-  for (const stroke of run.forceTrace) {
-    for (const [, force] of stroke) largest = Math.max(largest, Math.abs(force))
-  }
-  // A rope that snaps at once has no trace, but its tension is drawn at the start.
-  if (run.outcome === 'snap') {
-    for (const [, force] of run.forceContinuation) largest = Math.max(largest, Math.abs(force))
-  }
-  return largest
-}
+// The heaviest ball the sliders allow. Its weight arrow fills the room under a ball at h = 0, and a lighter ball's
+// weight is shorter in proportion, so the arrow always follows the mass slider.
+export const MAX_MASS = 2
 
-// Pixels per newton, shared by every force arrow: the largest force of the run is `longest` pixels long,
-// unless the weight arrow would then reach below the animation.
-export function forceScaleFor(longest: number, roomBelow: number, largest: number, mass: number) {
-  return Math.min(longest / largest, roomBelow / (mass * GRAVITY))
+// Pixels per newton, shared by every force arrow, so lengths stay in proportion. It depends only on the size of the
+// animation, never on the speed or the mass: the weight is then the same length whatever the other forces are, and a
+// large tension or normal force may run past the edge of the animation.
+export function forceScaleFor(roomBelow: number) {
+  return roomBelow / (MAX_MASS * GRAVITY)
 }
 
 // A round value whose bar is about SCALE_BAR_PIXELS long.

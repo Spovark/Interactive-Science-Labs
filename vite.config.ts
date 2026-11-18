@@ -24,4 +24,5 @@ function githubPagesSpaFallback(): Plugin {
 export default defineConfig({
   base: '/Interactive-Science-Labs/',
   plugins: [react(), githubPagesSpaFallback()],
+  server: { port: 5173, strictPort: true },
 })

@@ -145,3 +145,40 @@ export function pointerDrag(onDrag: (x: number, y: number) => void) {
 export function horizontalDrag(onDrag: (x: number) => void) {
   return pointerDrag((x) => onDrag(x))
 }
+
+// Matches the `top` of .lab-panel in LabPage.css.
+const PANEL_STICKY_TOP = 8
+const PANEL_BOTTOM_GAP = 16
+const PANEL_MIN_HEIGHT = 320
+
+// Lets the sticky settings panel reach down the window. The stylesheet only knows where the panel starts before the
+// page is scrolled; once it has moved up to the top of the window there is more room under it. The panel stops short
+// of the window's bottom edge by the space the page keeps under the layout, so the end of the layout never pushes it
+// up when the page is scrolled all the way down.
+// `visible` is false while the panel's tab is hidden, where it cannot be measured.
+export function usePanelFit<T extends HTMLElement>(visible: boolean) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const panel = ref.current
+    if (!panel || !visible) return
+    const fit = () => {
+      // In the single-column layout the panel is not sticky and shows all of its content.
+      if (getComputedStyle(panel).position !== 'sticky') {
+        panel.style.maxHeight = ''
+        return
+      }
+      const top = Math.max(panel.getBoundingClientRect().top, PANEL_STICKY_TOP)
+      const layout = panel.parentElement
+      const underLayout = layout ? document.documentElement.scrollHeight - layout.getBoundingClientRect().bottom - window.scrollY : 0
+      panel.style.maxHeight = `${Math.max(PANEL_MIN_HEIGHT, window.innerHeight - Math.max(PANEL_BOTTOM_GAP, underLayout) - top)}px`
+    }
+    fit()
+    window.addEventListener('scroll', fit, { passive: true })
+    window.addEventListener('resize', fit)
+    return () => {
+      window.removeEventListener('scroll', fit)
+      window.removeEventListener('resize', fit)
+    }
+  }, [visible])
+  return ref
+}
