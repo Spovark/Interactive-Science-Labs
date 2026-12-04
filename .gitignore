@@ -26,5 +26,8 @@ dist-ssr
 *.md
 !/README.md
 
+# Internal docs live in their own private repository
+docs/
+
 # Claude Code settings stay local, like the Markdown docs
 .claude/
